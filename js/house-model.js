@@ -96,13 +96,25 @@ const VIEWS = {
     hide: ['equipment']
   },
   vent: {
-    from: [66, 58, 112], at: [28, 0, 25], hide: ['equipment'],
-    ghost: ['shell', 'window', 'canopy', 'solar', 'slab', 'foundation', 'floor', 'ground'], show: ['vent'],
+    from: [68, 62, 122], at: [28, -1, 28], hide: ['equipment'],
+    ghost: ['shell', 'window', 'canopy', 'solar', 'slab', 'foundation', 'floor', 'ground'], show: ['vent', 'oldHouse'],
     labels: [
-      ['Buried coolant loop', [30, -5.5, 43.8]],
+      ['Where our 1892 house stood', [16, GRADE, 52]],
+      ['Buried coolant loop', [42, -5.5, 41.8]],
       [(t) => `Pre-temper coil, ${degrees(t.tempered)}`, [20.2, 1.4, 3.5]],
       ['ERV', [17.4, 5, 2.6]],
       [(t) => `Rooms, ${degrees(t.supply)}`, [42, 9.4, 9]]
+    ]
+  },
+  shower: {
+    from: [-13, 17, 34], at: [4.6, 8.4, 2.8], hide: ['equipment', 'solar', 'canopy', 'ground', 'foundation'],
+    ghost: ['shell', 'window', 'slab', 'floor'], show: ['shower'], ghostOpacity: 0.04,
+    labels: [
+      ['Shower', [4.8, 16.9, 2.8]],
+      ['Warm water draining', [4.8, 9, 2.6]],
+      ['Copper heat exchanger', [4.8, 5.6, 2.96]],
+      ['Cold water in', [7.5, 0.6, 2.6]],
+      ['Water heater', [2.6, 3.4, 3.3]]
     ]
   },
   window: {
@@ -216,6 +228,14 @@ export function createHouseModel(root) {
     metal: mat({ color: '#e3e6e8' }),
     air: mat({ color: '#d8452e', side: THREE.DoubleSide }),
     coolant: mat({ color: '#1f8f9c' }),
+    copper: mat({ color: '#b8693a' }),
+    coldWater: mat({ color: '#2a6cc0' }),
+    warmWater: mat({ color: '#d9a03a' }),
+    hotWater: mat({ color: '#cf4a1c' }),
+    drained: mat({ color: '#7d9094' }),
+    white: mat({ color: '#f4f6f7' }),
+    outline: mat({ color: '#fff3c9' }),
+    outlineFill: mat({ color: '#fff3c9', transparent: true, opacity: 0.35, depthWrite: false }),
     // Air, colored by temperature in setOutdoor()
     outdoor: mat({}),
     tempered: mat({}),
@@ -224,12 +244,13 @@ export function createHouseModel(root) {
     exhaust: mat({})
   };
   const ghosts = new Map();
+  let ghostOpacity = 0.09;
   function ghostOf(material) {
     if (!ghosts.has(material)) {
       const g = material.clone();
       g.clippingPlanes = planes;
       g.transparent = true;
-      g.opacity = 0.09;
+      g.opacity = ghostOpacity;
       g.depthWrite = false;
       ghosts.set(material, g);
     }
@@ -276,7 +297,7 @@ export function createHouseModel(root) {
   function box(x0, x1, y0, y1, z0, z1, material, part) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), material);
     m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    if (x0 < CUT_X && x1 > CUT_X && part !== 'vent') capX(z0, z1, y0, y1, material);
+    if (x0 < CUT_X && x1 > CUT_X && !['vent', 'shower', 'oldHouse'].includes(part)) capX(z0, z1, y0, y1, material);
     return add(m, part);
   }
 
@@ -484,7 +505,7 @@ export function createHouseModel(root) {
 
   // ---- Ground ------------------------------------------------------------------
   // Laid around the foundation so the slices show it in place.
-  const G = { x0: -14, x1: 60, z0: -7, z1: 50, y0: -8 };
+  const G = { x0: -14, x1: 60, z0: -7, z1: 56, y0: -8 };
   const e = 0.05;
   [[G.y0, GRADE - 0.15, M.earth], [GRADE - 0.15, GRADE, M.lawn]].forEach(([y0, y1, m]) => {
     box(G.x0, G.x1, y0, y1, G.z0, e, m, 'ground');
@@ -507,7 +528,7 @@ export function createHouseModel(root) {
   box(a0, L - a0, -0.38, -0.33, a0, D - a0, M.air, 'air');
 
   // ---- Ventilation -----------------------------------------------------------------
-  function pipe(points, radius, material) {
+  function pipe(points, radius, material, part = 'vent') {
     const v = points.map((p) => new THREE.Vector3(...p));
     v.forEach((p, i) => {
       if (i < v.length - 1) {
@@ -515,20 +536,20 @@ export function createHouseModel(root) {
         const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, span.length(), 12), material);
         m.position.copy(p).addScaledVector(span, 0.5);
         m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), span.normalize());
-        add(m, 'vent');
+        add(m, part);
       }
       const joint = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 8), material);
       joint.position.copy(p);
-      add(joint, 'vent');
+      add(joint, part);
     });
   }
-  const loop = [[19.3, 1, 2.6], [19.3, -5.5, 2.6], [19.3, -5.5, 35]];
+  const loop = [[19.3, 1, 2.6], [19.3, -5.5, 2.6], [19.3, -5.5, 37]];
   for (let i = 0; i < 6; i++) {
-    const z = 35 + i * 2.2;
+    const z = 37 + i * 2.4;
     const [from, to] = i % 2 ? [53, 8] : [i ? 8 : 19.3, 53];
     loop.push([from, -5.5, z], [to, -5.5, z]);
   }
-  loop.push([6, -5.5, 46], [6, -5.5, 32.5], [20.2, -5.5, 32.5], [20.2, -5.5, 2.6], [20.2, 1, 2.6]);
+  loop.push([6.2, -5.5, 49], [6.2, -5.5, 34.6], [20.2, -5.5, 34.6], [20.2, -5.5, 2.6], [20.2, 1, 2.6]);
   pipe(loop, 0.22, M.coolant);
   box(18.9, 20.6, 1, 3.6, 1.8, 3.5, M.coolant, 'vent');
   box(16.2, 18.6, 1, 5, 1.8, 3.5, M.metal, 'vent');
@@ -538,6 +559,82 @@ export function createHouseModel(root) {
   pipe([[17.4, 5, 2.9], [17.4, 9.4, 2.9], [17.4, 9.4, 9], [44, 9.4, 9]], 0.4, M.supply);
   pipe([[17.4, 9.4, 9], [8, 9.4, 9]], 0.4, M.supply);
   pipe([[16.6, 5, 2.9], [16.6, 9.0, 2.9], [16.6, 9.0, 15], [44, 9.0, 15]], 0.4, M.stale);
+
+  // Footprint of the house that stood here from 1892, from the site plan
+  const OLD = { x0: 5.1, x1: 55.9, z0: 34.8, z1: 52 };
+  box(OLD.x0, OLD.x1, GRADE, GRADE + 0.03, OLD.z0, OLD.z1, M.outlineFill, 'oldHouse');
+  [[OLD.x0, OLD.x1, OLD.z0, OLD.z0 + 0.4], [OLD.x0, OLD.x1, OLD.z1 - 0.4, OLD.z1],
+    [OLD.x0, OLD.x0 + 0.4, OLD.z0, OLD.z1], [OLD.x1 - 0.4, OLD.x1, OLD.z0, OLD.z1]].forEach(([x0, x1, z0, z1]) => {
+    box(x0, x1, GRADE, GRADE + 0.15, z0, z1, M.outline, 'oldHouse');
+  });
+
+  // ---- Shower heat recovery ------------------------------------------------------------
+  // The drain runs down through a coil of incoming cold water, which goes on to
+  // the water heater. Each flow is a route that beads travel along.
+  const flows = [];
+  {
+    const x = 4.8, z = 2.6;
+    const coil = [];
+    for (let i = 0; i <= 24 * 12; i++) {  // 24 turns over six feet
+      const a = i / 12 * Math.PI * 2;
+      coil.push([x + 0.34 * Math.cos(a), 1.5 + 6 * i / 288, z + 0.34 * Math.sin(a)]);
+    }
+    const cold = [[7.5, -3, z], [7.5, 1.5, z], coil[0]];
+    const warmed = [coil[coil.length - 1], [x + 0.34, 7.9, z], [3.2, 7.9, z], [3.2, 5.4, z]];
+    const hot = [[2.4, 5.4, 2.3], [2.4, 17, 2.3], [x, 17, 2.3], [x, 17, 2.8]];
+    pipe(cold, 0.11, M.coldWater, 'shower');
+    pipe(warmed, 0.11, M.warmWater, 'shower');
+    pipe(hot, 0.11, M.hotWater, 'shower');
+    pipe([[x, 10.3, z], [x, 7.5, z]], 0.2, M.hotWater, 'shower');
+    pipe([[x, 7.5, z], [x, 1.5, z]], 0.2, M.copper, 'shower');
+    pipe([[x, 1.5, z], [x, -3, z], [-6, -3, z]], 0.2, M.drained, 'shower');
+    // The coil shifts from cold to warm as it climbs
+    for (let i = 0; i < 24; i++) {
+      const m = mat({});
+      m.color.lerpColors(M.coldWater.color, M.warmWater.color, i / 23);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 8, 24), m);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(x, 1.5 + (i + 0.5) / 4, z);
+      add(ring, 'shower');
+    }
+    const cylinder = (r, h, px, y, pz, m) => {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 32), m);
+      c.position.set(px, y, pz);
+      add(c, 'shower');
+    };
+    cylinder(0.85, 5, 2.8, 2.5, 2.5, M.white);
+    cylinder(0.87, 0.5, 2.8, 5.1, 2.5, M.charcoal);
+    cylinder(0.4, 0.1, x, 16.9, 2.8, M.charcoal);
+    box(3.3, 6.3, FLOOR2, FLOOR2 + 0.2, 1.7, 4.5, M.white, 'shower');
+
+    [
+      { route: [...cold, ...coil, ...warmed], count: 46, size: 0.17, material: M.white },
+      { route: hot, count: 9, size: 0.17, material: M.white },
+      { route: [[x, 10.3, z], [x, -3, z], [-6, -3, z]], count: 14, size: 0.26, material: M.white },
+      ...[-0.25, 0, 0.25].map((d) => (
+        { route: [[x + d, 16.8, 2.8 + d / 2], [x + d * 2.5, FLOOR2 + 0.2, 2.8 + d]], count: 8, size: 0.07, material: M.hotWater }
+      ))
+    ].forEach(({ route, count, size, material }) => {
+      const points = route.map((p) => new THREE.Vector3(...p));
+      const at = [0];
+      for (let i = 1; i < points.length; i++) at.push(at[i - 1] + points[i].distanceTo(points[i - 1]));
+      const shape = new THREE.SphereGeometry(size, 10, 8);
+      const beads = Array.from({ length: count }, () => add(new THREE.Mesh(shape, material), 'flow'));
+      flows.push({ points, at, beads });
+    });
+  }
+  let travelled = 0;
+  function moveBeads() {
+    flows.forEach(({ points, at, beads }) => {
+      const total = at[at.length - 1];
+      beads.forEach((bead, i) => {
+        const d = (travelled + i * total / beads.length) % total;
+        let k = 1;
+        while (at[k] < d) k++;
+        bead.position.lerpVectors(points[k - 1], points[k], (d - at[k - 1]) / (at[k] - at[k - 1] || 1));
+      });
+    });
+  }
 
   // ---- Light -----------------------------------------------------------------------
   const ambient = new THREE.HemisphereLight('#ffffff', '#b9b3a6', 2.1);
@@ -590,6 +687,14 @@ export function createHouseModel(root) {
       shade = shadeGoal > shade ? Math.min(shadeGoal, shade + step) : Math.max(shadeGoal, shade - step);
       blinds.forEach((b) => { b.scale.y = Math.max(0.04, shade); });
       busy = busy || shade !== shadeGoal;
+    }
+    if (showering && current === 'shower' && !reduceMotion) {
+      const box = stage.getBoundingClientRect();
+      if (box.bottom > 0 && box.top < innerHeight) {
+        travelled += dt * 4;
+        moveBeads();
+        busy = true;
+      }
     }
     controls.update();  // fires "change", which invalidates, while damping
     renderer.render(scene, camera);
@@ -648,6 +753,7 @@ export function createHouseModel(root) {
   const sunReadout = root.querySelector('.sun-readout');
   const slider = root.querySelector('#outdoor');
   let season = 'winter';
+  let showering = false;
   let air;
 
   function setShades(down) {
@@ -690,12 +796,14 @@ export function createHouseModel(root) {
     });
   }
 
-  const HIDDEN = ['framing', 'air', 'vent', 'capX', 'capY'];
+  const HIDDEN = ['framing', 'air', 'vent', 'oldHouse', 'shower', 'flow', 'capX', 'capY'];
   let current = null;
   function show(name, instant) {
     if (name === current) return;
     current = name;
     const view = VIEWS[name];
+    ghostOpacity = view.ghostOpacity || 0.09;
+    ghosts.forEach((g) => { g.opacity = ghostOpacity; });
     clipX.constant = view.section ? CUT_X : OFF;
     clipY.constant = view.lift ? CUT_Y : OFF;
     Object.keys(parts).forEach((part) => {
@@ -729,7 +837,15 @@ export function createHouseModel(root) {
       return { el, text, at: new THREE.Vector3(...at) };
     });
     writeLabels();
+    showFlow();
     goTo(view, instant);
+  }
+
+  function showFlow() {
+    const on = showering && current === 'shower';
+    if (on) moveBeads();
+    parts.flow.forEach((m) => { m.visible = on; });
+    invalidate();
   }
 
   seasonButtons.forEach((b) => b.addEventListener('click', () => {
@@ -739,6 +855,13 @@ export function createHouseModel(root) {
   shadeButton.addEventListener('click', () => {
     show('sun');
     setShades(shadeGoal === 0);
+  });
+  const showerButton = root.querySelector('.model-shower');
+  showerButton.addEventListener('click', () => {
+    show('shower');
+    showering = !showering;
+    showerButton.textContent = showering ? 'Stop the shower' : 'Run the shower';
+    showFlow();
   });
   slider.addEventListener('input', () => {
     show('vent');
@@ -759,6 +882,7 @@ export function createHouseModel(root) {
   addEventListener('scroll', () => {
     clearTimeout(settle);
     // Wait for a brief pause so a fast scroll does not swing through every view.
+    invalidate();  // resume the shower if the model is back on screen
     settle = setTimeout(() => show(readingStep().dataset.view), 90);
   }, { passive: true });
 
