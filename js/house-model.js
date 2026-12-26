@@ -70,6 +70,23 @@ const OPENINGS = {
   ]
 };
 
+const EARTH = 50;
+const INDOOR = 70;
+function airTemperatures(outdoor) {
+  const tempered = outdoor + (EARTH - outdoor) * 0.65;
+  return {
+    outdoor, tempered,
+    supply: tempered + (INDOOR - tempered) * 0.8,
+    exhaust: INDOOR + (tempered - INDOOR) * 0.8
+  };
+}
+function degrees(t) { return `${Math.round(t)}°F`.replace('-', '\u2212'); }
+
+// The ERV close-up is laid out in millimeters from the bottom left corner of the
+// ERV cabinet, then enlarged so the parts are easy to see.
+const UNIT_SCALE = 0.005;
+function inUnit(x, y, z) { return [17.4 + (x - 640) * UNIT_SCALE, 3 + (y - 430) * UNIT_SCALE, 2.9 + z * UNIT_SCALE]; }
+
 const DAY_LABELS = [
   [(t) => `Solar, ${t.solar.toFixed(1)} kW`, [22, 22, 13.6]],
   [(t) => `Indoors, ${degrees(t.indoor)}`, [44, 14.5, 21]]
@@ -114,11 +131,26 @@ const VIEWS = {
     from: [68, 62, 122], at: [28, -1, 28], hide: ['equipment'],
     ghost: ['shell', 'window', 'canopy', 'solar', 'slab', 'foundation', 'floor', 'ground'], show: ['vent', 'oldHouse'],
     labels: [
-      ['Where our 1892 house stood', [16, GRADE, 52]],
+      ['Where our old house stood', [16, GRADE, 52]],
       ['Buried coolant loop', [42, -5.5, 41.8]],
       [(t) => `Pre-temper coil, ${degrees(t.tempered)}`, [20.2, 1.4, 3.5]],
       ['ERV', [17.4, 5, 2.6]],
       [(t) => `Rooms, ${degrees(t.supply)}`, [42, 9.4, 9]]
+    ]
+  },
+  core: {
+    from: [21.9, 5.9, 16.6], at: [17.75, 3.15, 2.9], close: true, light: [0.4, 0.6, 0.8],
+    hide: ['equipment', 'solar', 'canopy', 'ground', 'foundation', 'slab', 'floor', 'shell', 'peel', 'window'], show: ['core'],
+    // [text, position, inside the cabinets, left out on small screens]
+    labels: [
+      [(t) => `Outdoor air, ${degrees(t.outdoor)}`, inUnit(1400, 420, 60)],
+      [(t) => `Ground loop coil, ${degrees(t.tempered)}`, inUnit(1060, 570, 210), true],
+      [`Stale air in, ${degrees(INDOOR)}`, inUnit(117, 880, 160)],
+      [(t) => `To rooms, ${degrees(t.supply)}`, inUnit(130, 1120, -162)],
+      [(t) => `Stale air out, ${degrees(t.exhaust)}`, inUnit(607, 985, 160)],
+      ['Filter', inUnit(200, 640, 230), true, true],
+      ['Heat exchanger', inUnit(362, 330, 245), true],
+      ['Fan', inUnit(610, 130, 150), true, true]
     ]
   },
   shower: {
@@ -147,18 +179,6 @@ const VIEWS = {
 
 // Air temperatures through the ventilation system, in Fahrenheit. The ground
 // loop closes 65% of the gap to the earth; the ERV recovers 80% of the rest.
-const EARTH = 50;
-const INDOOR = 70;
-function airTemperatures(outdoor) {
-  const tempered = outdoor + (EARTH - outdoor) * 0.65;
-  return {
-    outdoor, tempered,
-    supply: tempered + (INDOOR - tempered) * 0.8,
-    exhaust: INDOOR + (tempered - INDOOR) * 0.8
-  };
-}
-function degrees(t) { return `${Math.round(t)}°F`.replace('-', '\u2212'); }
-
 const SUNS = {
   winter: { angle: 21.6, shades: 0, text: 'In late December the noon sun is only about 22° high. It shines deep into the room and warms it for free.' },
   summer: { angle: 68.5, shades: 1, text: 'In late June the noon sun is about 68° high. The shades lower and their slats stay nearly flat, which blocks direct sun but lets daylight in.' }
@@ -246,6 +266,15 @@ export function createHouseModel(root) {
     metal: mat({ color: '#e3e6e8' }),
     air: new THREE.MeshLambertMaterial({ color: '#e0301e', emissive: '#a01408' }),
     coolant: mat({ color: '#1f8f9c' }),
+    membraneSheet: mat({ color: '#ffffff', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),
+    airBand: mat({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.62, depthWrite: false }),
+    clearCase: mat({ color: '#ffffff', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
+    filter: mat({ color: '#8fa58a', transparent: true, opacity: 0.75 }),
+    // Marked transparent so they are drawn after the see-through air and membranes
+    freshArrow: mat({ color: '#ffffff', emissive: '#555555', transparent: true }),
+    staleArrow: mat({ color: '#2b3036', transparent: true }),
+    heatDot: mat({ color: '#ff7a1a', emissive: '#a33c00', transparent: true }),
+    vaporDot: mat({ color: '#1f7fe0', emissive: '#0b3f86', transparent: true }),
     copper: mat({ color: '#b8693a' }),
     coldWater: mat({ color: '#2a6cc0' }),
     warmWater: mat({ color: '#d9a03a' }),
@@ -678,13 +707,220 @@ export function createHouseModel(root) {
   pipe([[17.4, 9.4, 9], [8, 9.4, 9]], 0.4, M.supply);
   pipe([[16.6, 5, 2.9], [16.6, 9.0, 2.9], [16.6, 9.0, 15], [44, 9.0, 15]], 0.4, M.stale);
 
-  // Footprint of the house that stood here from 1892
+  // Footprint of the old house
   const OLD = { x0: 5.1, x1: 55.9, z0: 34.8, z1: 52 };
   box(OLD.x0, OLD.x1, GRADE, GRADE + 0.03, OLD.z0, OLD.z1, M.outlineFill, 'oldHouse');
   [[OLD.x0, OLD.x1, OLD.z0, OLD.z0 + 0.4], [OLD.x0, OLD.x1, OLD.z1 - 0.4, OLD.z1],
     [OLD.x0, OLD.x0 + 0.4, OLD.z0, OLD.z1], [OLD.x1 - 0.4, OLD.x1, OLD.z0, OLD.z1]].forEach(([x0, x1, z0, z1]) => {
     box(x0, x1, GRADE, GRADE + 0.15, z0, z1, M.outline, 'oldHouse');
   });
+
+  // ---- Inside the ERV ------------------------------------------------------------------
+  // The ERV and, to its right, the cabinet where the ground loop tempers incoming
+  // air. Both have their fronts off. In the exchanger, fresh and stale air pass in
+  // opposite directions, in alternating layers.
+  const core = { bands: [], beads: [], heat: [], vapor: [], fans: [] };
+  {
+    const v = (x, y, z) => new THREE.Vector3(...inUnit(x, y, z));
+    const slab = (x0, x1, y0, y1, z0, z1, material, part = 'core') => {
+      const a = inUnit(x0, y0, z0), b = inUnit(x1, y1, z1);
+      return box(a[0], b[0], a[1], b[1], a[2], b[2], material, part);
+    };
+    const rod = (points, radius, material, part = 'core') => pipe(points.map((p) => inUnit(...p)), radius * UNIT_SCALE, material, part);
+    const LAYERS = [[180, false], [60, true], [-60, false], [-180, true]];  // [z, fresh]
+
+    // Centerline of each stream: [x, y, z, half width, spread of the layers]
+    const freshRows = [
+      [1400, 640, 0, 55, 0.2], [1400, 300, 0, 55, 0.2], [1330, 170, 0, 55, 0.2], [1200, 145, 0, 60, 0.3],
+      [1100, 200, 0, 75, 0.6], [1095, 300, 0, 95, 0.9], [1085, 420, 0, 110, 1],
+      [1015, 520, 0, 115, 1], [930, 610, 0, 85, 0.8], [905, 760, 0, 55, 0.3],
+      [900, 900, 0, 55, 0.2], [760, 1050, -80, 55, 0.2], [612, 920, -162, 55, 0.2], [600, 790, -162, 55, 0.2],
+      [488, 660, -190, 60, 0.2], [370, 460, -262, 45, 0.05], [230, 300, -262, 45, 0.05], [110, 230, -170, 45, 0.2],
+      [130, 180, -20, 55, 0.6], [219, 220, 0, 90, 1], [330, 290, 0, 135, 1], [394, 370, 0, 135, 1], [504, 455, 0, 80, 1],
+      [500, 575, -150, 45, 0.3], [362, 625, -225, 45, 0.1], [180, 690, -190, 45, 0.2], [117, 830, -162, 55, 0.2], [117, 1130, -162, 55, 0.2]
+    ];
+    const staleRows = [
+      [117, 1130, 118, 55, 0.2], [117, 840, 118, 55, 0.2], [150, 740, 110, 60, 0.3], [235, 640, 70, 75, 0.6],
+      [220, 455, 0, 90, 1], [330, 370, 0, 135, 1], [394, 290, 0, 135, 1], [505, 220, 0, 90, 1],
+      [612, 190, 50, 55, 0.4], [650, 400, 118, 45, 0.2], [610, 820, 118, 55, 0.2], [607, 1130, 118, 55, 0.2]
+    ];
+    // Where along each centerline the air changes temperature
+    const FRESH_STOPS = [[6, 'outdoor'], [8, 'tempered'], [19, 'tempered'], [22, 'supply']];
+    const STALE_STOPS = [[4, 'stale'], [7, 'exhaust']];
+    LAYERS.forEach(([z, fresh], layer) => {
+      const rows = fresh ? freshRows : staleRows, last = rows.length - 1, STEPS = last * 8;
+      const center = new THREE.CatmullRomCurve3(rows.map((row) => v(row[0], row[1], row[2] + z * row[4])), false, 'centripetal');
+      const edge = (across) => Array.from({ length: STEPS + 1 }, (_, i) => {
+        const f = i / STEPS, k = Math.min(last - 1, Math.floor(f * last)), along = f * last - k;
+        const half = (rows[k][3] + (rows[k + 1][3] - rows[k][3]) * along) * UNIT_SCALE;
+        const tangent = center.getTangent(f);
+        const side = new THREE.Vector3(tangent.y, -tangent.x, 0).normalize();
+        return center.getPoint(f).addScaledVector(side, half * across);
+      });
+      const left = edge(-1), right = edge(1);
+      const positions = [], index = [];
+      for (let i = 0; i <= STEPS; i++) {
+        positions.push(...left[i].toArray(), ...right[i].toArray());
+        if (i) index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+      }
+      const count = positions.length / 3;
+      const band = new THREE.BufferGeometry();
+      band.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      band.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: count * 3 }, (_, i) => (i % 3 === 2 ? 1 : 0)), 3));
+      band.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3));
+      band.setIndex(index);
+      add(new THREE.Mesh(band, M.airBand), 'core');
+      core.bands.push({ band, stops: fresh ? FRESH_STOPS : STALE_STOPS, last });
+      [-0.6, 0.6].forEach((across, lane) => {
+        const route = new THREE.CatmullRomCurve3(edge(across).filter((_, i) => i % 4 === 0));
+        const length = route.getLength(), beads = Math.round(length / 1.1);
+        for (let i = 0; i < beads; i++) {
+          const bead = add(new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 14), fresh ? M.freshArrow : M.staleArrow), 'core');
+          bead.renderOrder = 2;
+          core.beads.push({ bead, route, speed: 0.75 / length, offset: (i + lane * 0.5 + layer * 0.25) / beads });
+        }
+      });
+    });
+
+    // Exchanger: a membrane between each pair of layers
+    const hexagon = [[463, 540], [546, 370], [463, 90], [261, 90], [178, 370], [261, 540]];
+    [240, 120, 0, -120, -240].forEach((z) => {
+      const sheet = new THREE.Mesh(new THREE.ExtrudeGeometry(
+        new THREE.Shape(hexagon.map(([x, y]) => { const p = inUnit(x, y, 0); return new THREE.Vector2(p[0], p[1]); })), { depth: 0.015, bevelEnabled: false }
+      ), M.membraneSheet);
+      sheet.position.z = inUnit(0, 0, z)[2];
+      add(sheet, 'core');
+      rod([...hexagon, hexagon[0]].map(([x, y]) => [x, y, z]), 5, M.white);
+    });
+    // Heat and water vapor crossing the three membranes between the streams
+    for (let i = 0; i < 42; i++) {
+      const heat = i % 2 === 0, gap = Math.floor(i / 2) % 3;
+      const dot = add(new THREE.Mesh(new THREE.SphereGeometry(heat ? 0.05 : 0.042, 12, 8), heat ? M.heatDot : M.vaporDot), 'core');
+      dot.renderOrder = 2;
+      dot.position.copy(v(262 + ((i * 0.618) % 1) * 200, 200 + ((i * 0.383) % 1) * 260, 0));
+      const pair = [LAYERS[gap], LAYERS[gap + 1]].map(([z, fresh]) => [inUnit(0, 0, z)[2], fresh]);
+      core[heat ? 'heat' : 'vapor'].push({
+        dot, fresh: pair.find(([, f]) => f)[0], stale: pair.find(([, f]) => !f)[0], offset: (i * 0.29) % 1
+      });
+    }
+
+    // Two cabinets on floor stands: solid backs, clear sides
+    [[0, 725, 810, 285], [735, 1217, 760, 259]].forEach(([x0, x1, top, deep]) => {
+      slab(x0, x1, 0, top, -deep - 12, -deep, M.metal);
+      [[x0, x1, 0, 8], [x0, x1, top - 8, top], [x0, x0 + 8, 0, top], [x1 - 8, x1, 0, top]]
+        .forEach(([a, b, c, d]) => slab(a, b, c, d, -deep, deep, M.clearCase));
+      [-deep, deep].forEach((z) => rod([[x0, 0, z], [x1, 0, z], [x1, top, z], [x0, top, z], [x0, 0, z]], 8, M.white));
+      [[x0, 0], [x1, 0], [x1, top], [x0, top]].forEach(([x, y]) => rod([[x, y, -deep], [x, y, deep]], 8, M.white));
+      [-deep + 40, deep - 40].forEach((z) => rod([[x0 + 30, 0, z], [x0 + 30, -340, z], [x1 - 30, -340, z], [x1 - 30, 0, z]], 11, M.charcoal));
+      // Cover with the front on
+      slab(x0 - 4, x1 + 4, -4, top + 4, -deep - 14, deep, M.metal, 'covers');
+      slab(x0 - 4, x1 + 4, -4, top + 4, deep, deep + 16, M.white, 'covers');
+    });
+    slab(130, 595, 560, 816, 285, 306, M.charcoal, 'covers');
+    slab(150, 575, 215, 560, 285, 303, M.metal, 'covers');
+    slab(890, 1090, 300, 345, 259, 285, M.charcoal, 'covers');
+    // Control panel
+    slab(312, 412, 650, 800, 130, 270, M.charcoal);
+    slab(324, 400, 700, 785, 270, 273, M.clearCase);
+
+    // Ducts, open at the ends
+    const duct = (points, radius) => {
+      const path = new THREE.CatmullRomCurve3(points.map((p) => v(...p)), false, 'centripetal');
+      add(new THREE.Mesh(new THREE.TubeGeometry(path, 40, radius * UNIT_SCALE, 28), M.clearCase), 'core');
+    };
+    [[117, -162], [117, 118], [607, 118]].forEach(([x, z]) => duct([[x, 810, z], [x, 1130, z]], 80));
+    duct([[905, 760, 0], [900, 900, 0], [760, 1050, -80], [612, 920, -162], [607, 810, -162]], 85);
+    duct([[1217, 145, 0], [1330, 170, 0], [1400, 300, 0], [1400, 640, 0]], 90);
+
+    // Filters
+    const tilted = (x, y, width, thick, deep, angle, material) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(width * UNIT_SCALE, thick * UNIT_SCALE, deep * UNIT_SCALE), material);
+      m.position.copy(v(x, y, 0));
+      m.rotation.z = angle;
+      return add(m, 'core');
+    };
+    tilted(225, 665, 190, 26, 520, 0.87, M.filter);
+    tilted(499, 665, 190, 26, 520, -0.87, M.filter);
+    slab(985, 1205, 290, 304, -235, 235, M.filter);
+    slab(743, 985, 288, 298, -250, 250, M.white);  // shelf over the pump
+    slab(980, 990, 8, 290, -250, 250, M.white);
+
+    // Coil: the ground loop's coolant runs back and forth across the airstream
+    const coil = [];
+    for (let i = 0; i < 9; i++) {
+      const x = 904 + i * 30, y = 320 + i * 48, z = i % 2 ? 200 : -200;
+      coil.push([x, y, z], [x, y, -z]);
+    }
+    rod(coil, 11, M.coolant);
+    tilted(1024, 512, 440, 46, 440, 1.01, M.membraneSheet);
+    // Coolant comes in low, through the pump and coil, and leaves at the top.
+    const end = coil[coil.length - 1];
+    rod([[1300, -340, 190], [1300, 60, 190], [1217, 60, 190], [860, 60, 190], [860, 200, 190], [860, 320, 190], [860, 320, -200], coil[0]], 13, M.coolant);
+    rod([end, [1180, end[1], 190], [1260, end[1], 190], [1260, -340, 190]], 13, M.coolant);
+    slab(825, 895, 150, 235, 130, 235, M.charcoal);  // pump
+
+    // A fan on each side at the bottom
+    [110, 612].forEach((x) => {
+      const housing = add(new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.6, 32, 1, true), M.clearCase), 'core');
+      housing.position.copy(v(x, 190, 0));
+      housing.rotation.z = Math.PI / 2;
+      const hub = add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.34, 20), M.charcoal), 'core');
+      for (let i = 0; i < 10; i++) {
+        const a = i * Math.PI / 5;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.035), M.charcoal);
+        blade.position.set(0.36 * Math.cos(a), 0, 0.36 * Math.sin(a));
+        blade.rotation.y = -a + 0.5;
+        hub.add(blade);
+      }
+      hub.position.copy(v(x, 190, 0));
+      core.fans.push(hub);
+    });
+  }
+  const UP = new THREE.Vector3(0, 1, 0);
+  let blown = 0;
+  function moveAir() {
+    core.beads.forEach(({ bead, route, speed, offset }) => {
+      const f = (offset + blown * speed) % 1;
+      route.getPointAt(f, bead.position);
+      bead.quaternion.setFromUnitVectors(UP, route.getTangentAt(f));
+    });
+    core.fans.forEach((hub) => { hub.rotation.set(blown * 5, 0, Math.PI / 2); });
+    // Heat goes to the cooler stream, and vapor to the drier one.
+    const summer = air.outdoor > INDOOR;
+    [[core.heat, air.tempered < INDOOR], [core.vapor, !summer]].forEach(([dots, toFresh]) => dots.forEach(({ dot, stale, fresh, offset }) => {
+      const f = (offset + blown * 0.22) % 1;
+      dot.position.z = toFresh ? stale + (fresh - stale) * f : fresh + (stale - fresh) * f;
+    }));
+  }
+  const CORE_FRIGID = new THREE.Color('#123f94'), CORE_HOT = new THREE.Color('#a81c1c');
+  const CORE_COLD = new THREE.Color('#2f7fd6'), CORE_MILD = new THREE.Color('#d9dee0'), CORE_WARM = new THREE.Color('#e0622a');
+  function coreColor(t, color) {
+    if (t < 30) color.lerpColors(CORE_FRIGID, CORE_COLD, Math.max(0, t / 30));
+    else if (t < 50) color.lerpColors(CORE_COLD, CORE_MILD, (t - 30) / 20);
+    else if (t < 70) color.lerpColors(CORE_MILD, CORE_WARM, (t - 50) / 20);
+    else color.lerpColors(CORE_WARM, CORE_HOT, Math.min(1, (t - 70) / 25));
+  }
+  function paintCore() {
+    const c = new THREE.Color(), now = { ...air, stale: INDOOR };
+    core.bands.forEach(({ band, stops, last }) => {
+      const colors = band.attributes.color, rows = colors.count / 2 - 1;
+      for (let i = 0; i < colors.count; i++) {
+        const row = Math.floor(i / 2) / rows * last;
+        const next = stops.findIndex(([at]) => at > row);
+        let t = now[stops[next < 0 ? stops.length - 1 : next][1]];
+        if (next > 0) {
+          const [from, before] = stops[next - 1];
+          t = now[before] + (t - now[before]) * (row - from) / (stops[next][0] - from);
+        }
+        coreColor(t, c);
+        colors.setXYZ(i, c.r, c.g, c.b);
+      }
+      colors.needsUpdate = true;
+    });
+    // Fewer dots when there is less heat to trade
+    const share = Math.min(1, Math.abs(INDOOR - air.tempered) / 30);
+    core.heat.forEach(({ dot }, i) => { dot.scale.setScalar(i < Math.max(3, share * core.heat.length) ? 1 : 0.001); });
+  }
 
   // ---- Shower heat recovery ------------------------------------------------------------
   // The drain runs down through a coil of incoming cold water, which goes on to
@@ -827,6 +1063,14 @@ export function createHouseModel(root) {
       drawAirLine(traced);
       busy = true;
     }
+    if (blowing && current === 'core') {
+      const box = stage.getBoundingClientRect();
+      if (box.bottom > 0 && box.top < innerHeight) {
+        blown += dt;
+        moveAir();
+        busy = true;
+      }
+    }
     if (showering && current === 'shower' && !reduceMotion) {
       const box = stage.getBoundingClientRect();
       if (box.bottom > 0 && box.top < innerHeight) {
@@ -894,6 +1138,8 @@ export function createHouseModel(root) {
   const sunReadout = root.querySelector('.sun-readout');
   const slider = root.querySelector('#outdoor');
   let season = 'winter';
+  const coreButtons = root.querySelectorAll('[data-outdoor]');
+  let blowing = !reduceMotion;
   let showering = false;
   let traced = airLength, step = -1;  // step -1 shows the whole line
   let air;
@@ -923,12 +1169,21 @@ export function createHouseModel(root) {
   }
 
   const COLD = new THREE.Color('#1f63b8'), MILD = new THREE.Color('#7d9094'), HOT = new THREE.Color('#d0560f');
+  function temperatureColor(t, color) {
+    if (t < EARTH) color.lerpColors(COLD, MILD, (t + 20) / (EARTH + 20));
+    else color.lerpColors(MILD, HOT, (t - EARTH) / (95 - EARTH));
+  }
   function setOutdoor(outdoor) {
     air = airTemperatures(outdoor);
     Object.entries({ ...air, stale: INDOOR }).forEach(([name, t]) => {
-      if (t < EARTH) M[name].color.lerpColors(COLD, MILD, (t + 20) / (EARTH + 20));
-      else M[name].color.lerpColors(MILD, HOT, (t - EARTH) / (95 - EARTH));
+      temperatureColor(t, M[name].color);
     });
+    paintCore();
+    moveAir();
+    coreButtons.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.outdoor) === outdoor)));
+    root.querySelector('.core-readout').textContent = outdoor > INDOOR
+      ? `The buried loop has already cooled the incoming air to ${degrees(air.tempered)}, so there is little heat left to trade. The main job now is moisture: some of the humidity in the fresh air crosses into the outgoing air before it can reach the rooms.`
+      : `Stale air comes in at ${degrees(INDOOR)} and leaves at ${degrees(air.exhaust)}. The heat it gives up warms the fresh air from ${degrees(air.tempered)} to ${degrees(air.supply)}. Some of its moisture crosses over too, so the house doesn\u2019t dry out in winter.`;
     root.querySelector('.outdoor-value').textContent = degrees(outdoor);
     let text;
     if (outdoor < 45) {
@@ -1053,7 +1308,8 @@ export function createHouseModel(root) {
     days[name].write(dayAt(name, DAYS[name].start));
   });
 
-  const HIDDEN = ['framing', 'air', 'vent', 'oldHouse', 'shower', 'flow', 'capX', 'capAir', 'capY'];
+  const HIDDEN = ['framing', 'air', 'vent', 'oldHouse', 'core', 'covers', 'shower', 'flow', 'capX', 'capAir', 'capY'];
+  const coverButton = root.querySelector('.model-covers');
   let current = null;
   function show(name, instant) {
     if (name === current) return;
@@ -1062,6 +1318,7 @@ export function createHouseModel(root) {
     const view = VIEWS[name];
     ghostOpacity = view.ghostOpacity || 0.09;
     ghosts.forEach((g) => { g.opacity = ghostOpacity; });
+    controls.minDistance = view.close ? 4 : 14;
     clipX.constant = view.section ? SECTIONS[view.section] : OFF;
     clipY.constant = view.lift ? CUT_Y : OFF;
     Object.keys(parts).forEach((part) => {
@@ -1076,7 +1333,7 @@ export function createHouseModel(root) {
         m.material = ghost ? ghostOf(m.userData.solid) : m.userData.solid;
         m.castShadow = !ghost && m.userData.solid !== M.glass && !cap;
         // The half that is sliced away still casts a shadow. Keep it off the cut face.
-        m.receiveShadow = m.castShadow || part === 'capY';
+        m.receiveShadow = (m.castShadow && part !== 'core') || part === 'capY';
       });
     });
     ambient.intensity = view.sun ? 1.5 : 2.1;
@@ -1090,18 +1347,30 @@ export function createHouseModel(root) {
       aimSun(...(view.light || [0.6, 0.85, 0.6]));
       raiseShades();
     }
+    if (name === 'core') setCovers(false);
+    makeLabels();
+    if (name === 'air') resetTrace();
+    writeLabels();
+    showFlow();
+    goTo(view, instant);
+  }
+
+  function makeLabels() {
     labelLayer.replaceChildren();
-    labels = (view.labels || []).map(([text, at]) => {
+    labels = (VIEWS[current].labels || []).filter(([, , inside, minor]) => !(inside && covered) && !(minor && stage.clientWidth < 500)).map(([text, at]) => {
       const el = document.createElement('span');
       el.className = 'model-label';
       el.append(document.createElement('span'));
       labelLayer.append(el);
       return { el, text, at: new THREE.Vector3(...at) };
     });
-    if (name === 'air') resetTrace();
-    writeLabels();
-    showFlow();
-    goTo(view, instant);
+  }
+
+  let covered = false;
+  function setCovers(on) {
+    covered = on;
+    parts.covers.forEach((m) => { m.visible = on; });
+    coverButton.textContent = on ? 'Take the covers off' : 'Put the covers on';
   }
 
   function showFlow() {
@@ -1119,6 +1388,26 @@ export function createHouseModel(root) {
     show('sun');
     setNoonShades(!shades.S.down);
   });
+  coreButtons.forEach((b) => b.addEventListener('click', () => {
+    show('core');
+    slider.value = b.dataset.outdoor;
+    setOutdoor(Number(slider.value));
+  }));
+  coverButton.addEventListener('click', () => {
+    show('core');
+    setCovers(!covered);
+    makeLabels();
+    writeLabels();
+    invalidate();
+  });
+  const airButton = root.querySelector('.model-air');
+  function setBlowing(on) {
+    blowing = on;
+    airButton.textContent = on ? 'Pause the air' : 'Move the air';
+    invalidate();
+  }
+  setBlowing(blowing);
+  airButton.addEventListener('click', () => { show('core'); setBlowing(!blowing); });
   const airCaption = root.querySelector('.air-caption');
   const traceButton = root.querySelector('.model-trace');
   function resetTrace() {
