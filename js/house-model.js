@@ -26,6 +26,8 @@ const CEILING = 18.66;   // underside of the roof trusses
 const DECK = 20.33;
 const FLOOR2 = 10.23;
 const CUT_X = 37.3;      // cross-section position, clear of every window
+// Slices across the house, by the name of the part that holds their cut faces
+const SECTIONS = { capX: CUT_X, capAir: 44 };  // capAir goes through two south windows
 const CUT_Y = 8.4;       // height of the horizontal cut in the sun view
 const OFF = 1000;        // clipping plane constant that clips nothing
 
@@ -86,12 +88,12 @@ const VIEWS = {
       ['I-joists, up to the roof ledge', [14, 19.9, 0.1]],
       ['Cellulose', [15, 9.7, 0.1]],
       ['Taped, airtight sheathing', [10.4, 7, 0.93]],
-      ['2x8 studs and more cellulose', [7.27, 4.6, 0.98]],
-      ['Drywall', [3.2, 2.2, 1.58]]
+      ['2x8 studs and more cellulose', [6, 4.6, 0.98]],
+      ['Drywall', [2.8, 2.2, 1.58]]
     ]
   },
   insulation: {
-    from: [92, 27, 37], at: [35, 9.5, 11.5], section: true,
+    from: [92, 27, 37], at: [35, 9.5, 11.5], section: 'capX',
     labels: [
       ['Roof: 20" of cellulose', [CUT_X, 19.4, 9]],
       ['Walls: 18" thick', [CUT_X, 13, 21.3]],
@@ -100,9 +102,13 @@ const VIEWS = {
     ]
   },
   air: {
-    from: [92, 40, 82], at: [27, 7, 12],
-    ghost: ['shell', 'window', 'canopy', 'solar', 'slab', 'foundation', 'floor'], show: ['air'],
-    hide: ['equipment']
+    from: [90, 21, 36], at: [42, 9.2, 11], section: 'capAir', show: ['air'], hide: ['equipment'],
+    labels: [
+      ['Membrane under the roof', [44, CEILING, 9]],
+      ['Window frame and glass', [44, 14.3, 21.05]],
+      ['Taped sheathing', [44, 9.3, 21.05]],
+      ['Membrane under the slab', [44, -0.33, 13]]
+    ]
   },
   vent: {
     from: [68, 62, 122], at: [28, -1, 28], hide: ['equipment'],
@@ -238,7 +244,7 @@ export function createHouseModel(root) {
     earth: mat({ color: '#7d5d4a' }),
     gravel: mat({ color: '#a59c90' }),
     metal: mat({ color: '#e3e6e8' }),
-    air: mat({ color: '#d8452e', side: THREE.DoubleSide }),
+    air: new THREE.MeshLambertMaterial({ color: '#e0301e', emissive: '#a01408' }),
     coolant: mat({ color: '#1f8f9c' }),
     copper: mat({ color: '#b8693a' }),
     coldWater: mat({ color: '#2a6cc0' }),
@@ -282,11 +288,11 @@ export function createHouseModel(root) {
   }
 
   // Faces that close the cut in the sliced views.
-  function capX(z0, z1, y0, y1, material) {
+  function capX(z0, z1, y0, y1, material, part = 'capX') {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, y1 - y0), capMaterial(material));
     m.rotation.y = Math.PI / 2;
-    m.position.set(CUT_X, (y0 + y1) / 2, (z0 + z1) / 2);
-    add(m, 'capX').castShadow = false;
+    m.position.set(SECTIONS[part], (y0 + y1) / 2, (z0 + z1) / 2);
+    add(m, part).castShadow = false;
     return m;
   }
   function capY(x0, x1, z0, z1, material) {
@@ -309,7 +315,11 @@ export function createHouseModel(root) {
   function box(x0, x1, y0, y1, z0, z1, material, part) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), material);
     m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    if (x0 < CUT_X && x1 > CUT_X && !['vent', 'shower', 'oldHouse'].includes(part)) capX(z0, z1, y0, y1, material);
+    if (!['vent', 'shower', 'oldHouse'].includes(part)) {
+      Object.entries(SECTIONS).forEach(([cap, x]) => {
+        if (x0 < x && x1 > x) capX(z0, z1, y0, y1, material, cap);
+      });
+    }
     return add(m, part);
   }
 
@@ -343,7 +353,14 @@ export function createHouseModel(root) {
     }
     if (side === 'N' || side === 'S') {
       const z0 = side === 'N' ? d0 : D - d1, z1 = z0 + d1 - d0;
-      if (u0 < CUT_X && u1 > CUT_X) capX(z0, z1, y0, y1, material);
+      Object.entries(SECTIONS).forEach(([cap, x]) => {
+        if (u0 >= x || u1 <= x) return;
+        // Leave out the openings that the slice passes through.
+        let from = y0;
+        OPENINGS[side].filter((o) => o.u < x && o.u + o.w > x && o.y >= y0 && o.top <= y1).sort((a, b) => a.y - b.y)
+          .forEach((o) => { capX(z0, z1, from, o.y, material, cap); from = o.top; });
+        capX(z0, z1, from, y1, material, cap);
+      });
       if (y0 < CUT_Y && y1 > CUT_Y) capY(u0, u1, z0, z1, material);
     } else if (y0 < CUT_Y && y1 > CUT_Y) {
       const x0 = side === 'W' ? d0 : L - d1;
@@ -357,7 +374,7 @@ export function createHouseModel(root) {
 
   // ---- Walls ---------------------------------------------------------------
   // The north wall is split so the west end can be peeled back layer by layer.
-  const PEEL = { siding: 20, ijoist: 14, sheath: 9, stud: 7.27 };
+  const PEEL = { siding: 20, ijoist: 14, sheath: 9, stud: 6 };
   const heights = { ijoist: 21.2, sheath: CEILING, stud: CEILING, drywall: 18.4 };
   const materials = { ijoist: M.cellulose, sheath: M.sheath, stud: M.cellulose, drywall: M.drywall };
   function northWall(name, y1, material) {
@@ -401,15 +418,15 @@ export function createHouseModel(root) {
   lumber(PEEL.sheath, PEEL.ijoist, CEILING, PARAPET - 0.13, 0.922, 0.93, M.sheath);
   lumber(1.7, PEEL.sheath, DECK, PARAPET - 0.005, 0.922, 0.93, M.sheath);
   for (let y = 4; y < 20; y += 4) lumber(PEEL.sheath, PEEL.ijoist, y - 0.13, y + 0.13, 0.915, 0.922, M.tape);
-  // 2x8 studs 16" apart, one set of them for each floor
+  // 2x8 studs 24" apart, in line with the trusses, one set for each floor
   [[0, 8.56], [FLOOR2 - 0.1, CEILING]].forEach(([y0, y1]) => {
-    [4.6, 5.93, 7.27, 8.6].forEach((x) => lumber(x - 0.0625, x + 0.0625, y0 + 0.125, y1 - 0.25, 0.972, 1.575, M.timber));
-    lumber(4.5, PEEL.sheath, y0, y0 + 0.125, 0.972, 1.575, M.timber);
-    [0.25, 0.125].forEach((d) => lumber(4.5, PEEL.sheath, y1 - d, y1 - d + 0.118, 0.972, 1.575, M.timber));
+    [4, 6, 8].forEach((x) => lumber(x - 0.0625, x + 0.0625, y0 + 0.125, y1 - 0.25, 0.972, 1.575, M.timber));
+    lumber(3.9, PEEL.sheath, y0, y0 + 0.125, 0.972, 1.575, M.timber);
+    [0.25, 0.125].forEach((d) => lumber(3.9, PEEL.sheath, y1 - d, y1 - d + 0.118, 0.972, 1.575, M.timber));
   });
   // Ends of the floor and roof trusses, which rest on the stud walls
-  lumber(4.5, PEEL.stud, 8.56, FLOOR2 - 0.1, 1.0, 1.575, M.cellulose);
-  [[4.5, 8.56, FLOOR2 - 0.1], [1.7, CEILING, DECK]].forEach(([x0, y0, y1]) => {
+  lumber(3.9, PEEL.stud, 8.56, FLOOR2 - 0.1, 1.0, 1.575, M.cellulose);
+  [[3.9, 8.56, FLOOR2 - 0.1], [1.7, CEILING, DECK]].forEach(([x0, y0, y1]) => {
     lumber(x0, PEEL.sheath, y0, y0 + 0.125, 0.962, 1.1, M.timber);
     lumber(x0, PEEL.sheath, y1 - 0.29, y1, 0.962, 1.1, M.timber);
     for (let x = 8; x > x0; x -= 2) lumber(x - 0.146, x + 0.146, y0 + 0.125, y1 - 0.29, 0.965, 1.1, M.timber);
@@ -509,20 +526,22 @@ export function createHouseModel(root) {
   ring(0.05, 2.4, -4, -3.67, M.foam, 'foundation');
 
   // Floor and roof trusses, drawn on the cross-section
-  function truss(y0, y1) {
+  function truss(y0, y1, cap) {
     const z0 = 1.7, z1 = D - 1.7, n = 10, step = (z1 - z0) / n;
-    capX(z0, z1, y0, y0 + 0.13, M.timber).position.x += 0.02;
-    capX(z0, z1, y1 - 0.13, y1, M.timber).position.x += 0.02;
+    capX(z0, z1, y0, y0 + 0.13, M.timber, cap).position.x += 0.02;
+    capX(z0, z1, y1 - 0.13, y1, M.timber, cap).position.x += 0.02;
     for (let i = 0; i < n; i++) {
       const h = y1 - y0 - 0.2, len = Math.hypot(step, h);
-      const m = capX(0, len, 0, 0.12, M.timber);
-      m.position.set(CUT_X + 0.02, (y0 + y1) / 2, z0 + (i + 0.5) * step);
+      const m = capX(0, len, 0, 0.12, M.timber, cap);
+      m.position.set(SECTIONS[cap] + 0.02, (y0 + y1) / 2, z0 + (i + 0.5) * step);
       m.rotation.set(0, Math.PI / 2, 0);
       m.rotateZ((i % 2 ? 1 : -1) * Math.atan2(h, step));
     }
   }
-  truss(CEILING, DECK - 0.06);
-  truss(8.56, FLOOR2 - 0.1);
+  Object.keys(SECTIONS).forEach((cap) => {
+    truss(CEILING, DECK - 0.06, cap);
+    truss(8.56, FLOOR2 - 0.1, cap);
+  });
 
   // ---- Canopy, solar, and equipment ------------------------------------------------
   function canopy(x0, x1, z0, z1) {
@@ -582,11 +601,49 @@ export function createHouseModel(root) {
   box(L, L + 4.5, GRADE, GRADE + 0.12, 4.9, D, M.concrete, 'ground');
 
   // ---- Airtight layer -------------------------------------------------------------
-  const [a0, a1] = LAYERS.sheath;
-  ['N', 'S'].forEach((s) => wall(s, rect(a0, L - a0, -0.33, CEILING), a0, a1, M.air, 'air'));
-  ['E', 'W'].forEach((s) => wall(s, rect(a1, D - a1, -0.33, CEILING), a0, a1, M.air, 'air'));
-  box(a0, L - a0, CEILING, CEILING + 0.05, a0, D - a0, M.air, 'air');
-  box(a0, L - a0, -0.38, -0.33, a0, D - a0, M.air, 'air');
+  // One unbroken line on the slice through the south windows: [y, z] corners,
+  // starting and ending in the middle of the slab.
+  const S0 = LAYERS.sheath[0] + 0.02, FOOT = 1.55;
+  const airPath = [
+    [-0.33, D / 2], [-0.33, D - FOOT], [0.02, D - FOOT], [0.02, D - S0], [CEILING, D - S0],
+    [CEILING, S0], [0.02, S0], [0.02, FOOT], [-0.33, FOOT], [-0.33, D / 2]
+  ];
+  const airLine = [];
+  let airLength = 0;
+  airPath.slice(1).forEach(([y1, z1], i) => {
+    const [y0, z0] = airPath[i];
+    const length = Math.hypot(y1 - y0, z1 - z0);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1, 0.2), M.air);
+    m.rotation.x = Math.atan2(z1 - z0, y1 - y0);
+    add(m, 'air');
+    airLine.push({ m, y0, z0, y1, z1, length, start: airLength });
+    airLength += length;
+  });
+  const airTip = add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 14), M.air), 'air');
+  // Draw the line up to `distance`.
+  function drawAirLine(distance) {
+    let where = airLine[0], k = 0;
+    airLine.forEach((s) => {
+      const f = Math.min(1, Math.max(0, (distance - s.start) / s.length));
+      s.m.scale.y = f * s.length + (f > 0 ? 0.2 : 0.001);  // overlap at the corners
+      s.m.position.set(SECTIONS.capAir + 0.06, s.y0 + (s.y1 - s.y0) * f / 2, s.z0 + (s.z1 - s.z0) * f / 2);
+      if (distance > s.start) { where = s; k = f; }
+    });
+    airTip.position.set(SECTIONS.capAir + 0.06, where.y0 + (where.y1 - where.y0) * k, where.z0 + (where.z1 - where.z0) * k);
+    airTip.scale.setScalar(distance >= airLength ? 0.001 : 1);
+  }
+  // The trace pauses at the end of each step so there is time to read.
+  const [lower, upper] = OPENINGS.S.filter((o) => o.u < SECTIONS.capAir && o.u + o.w > SECTIONS.capAir);
+  const upWall = (y) => airLine[3].start + y - airLine[3].y0;
+  const airSteps = [
+    [airLine[1].start, 'It starts under the concrete slab, with a sealed membrane.'],
+    [airLine[3].start, 'At the edge, the membrane goes up and over the foundation wall and is taped to the wall sheathing.'],
+    [upWall(lower.top), 'At a window, the sheathing is taped to the frame. The frame and the glass carry the line across the opening.'],
+    [upWall(upper.y), 'Above the window is sheathing again, with every seam taped. It runs straight past the second floor.'],
+    [airLine[4].start, 'It crosses another window the same way, then reaches the top of the wall.'],
+    [airLine[5].start, 'A membrane is sandwiched between the walls and the roof trusses, and runs under the whole roof.'],
+    [airLength, 'Down the north wall and back under the slab. The line ends where it started, with no gaps, and the same layer continues around the whole house.']
+  ];
 
   // ---- Ventilation -----------------------------------------------------------------
   function pipe(points, radius, material, part = 'vent') {
@@ -765,6 +822,11 @@ export function createHouseModel(root) {
         busy = true;
       }
     }
+    if (step >= 0 && traced < airSteps[step][0] && current === 'air') {
+      traced = Math.min(airSteps[step][0], traced + dt * 6);
+      drawAirLine(traced);
+      busy = true;
+    }
     if (showering && current === 'shower' && !reduceMotion) {
       const box = stage.getBoundingClientRect();
       if (box.bottom > 0 && box.top < innerHeight) {
@@ -833,6 +895,7 @@ export function createHouseModel(root) {
   const slider = root.querySelector('#outdoor');
   let season = 'winter';
   let showering = false;
+  let traced = airLength, step = -1;  // step -1 shows the whole line
   let air;
 
   function setShade(side, down, tilt) {
@@ -990,7 +1053,7 @@ export function createHouseModel(root) {
     days[name].write(dayAt(name, DAYS[name].start));
   });
 
-  const HIDDEN = ['framing', 'air', 'vent', 'oldHouse', 'shower', 'flow', 'capX', 'capY'];
+  const HIDDEN = ['framing', 'air', 'vent', 'oldHouse', 'shower', 'flow', 'capX', 'capAir', 'capY'];
   let current = null;
   function show(name, instant) {
     if (name === current) return;
@@ -999,20 +1062,21 @@ export function createHouseModel(root) {
     const view = VIEWS[name];
     ghostOpacity = view.ghostOpacity || 0.09;
     ghosts.forEach((g) => { g.opacity = ghostOpacity; });
-    clipX.constant = view.section ? CUT_X : OFF;
+    clipX.constant = view.section ? SECTIONS[view.section] : OFF;
     clipY.constant = view.lift ? CUT_Y : OFF;
     Object.keys(parts).forEach((part) => {
       // three.js only hides on a strict false, so keep this a real boolean.
       const visible = Boolean(!(view.hide || []).includes(part) &&
         (!HIDDEN.includes(part) || (view.show || []).includes(part) ||
-          (part === 'capX' && view.section) || (part === 'capY' && view.lift)));
+          part === view.section || (part === 'capY' && view.lift)));
       const ghost = (view.ghost || []).includes(part === 'peel' ? 'shell' : part);
       const cap = part.startsWith('cap');
       parts[part].forEach((m) => {
         m.visible = visible;
         m.material = ghost ? ghostOf(m.userData.solid) : m.userData.solid;
         m.castShadow = !ghost && m.userData.solid !== M.glass && !cap;
-        m.receiveShadow = m.castShadow || cap;
+        // The half that is sliced away still casts a shadow. Keep it off the cut face.
+        m.receiveShadow = m.castShadow || part === 'capY';
       });
     });
     ambient.intensity = view.sun ? 1.5 : 2.1;
@@ -1034,6 +1098,7 @@ export function createHouseModel(root) {
       labelLayer.append(el);
       return { el, text, at: new THREE.Vector3(...at) };
     });
+    if (name === 'air') resetTrace();
     writeLabels();
     showFlow();
     goTo(view, instant);
@@ -1053,6 +1118,27 @@ export function createHouseModel(root) {
   shadeButton.addEventListener('click', () => {
     show('sun');
     setNoonShades(!shades.S.down);
+  });
+  const airCaption = root.querySelector('.air-caption');
+  const traceButton = root.querySelector('.model-trace');
+  function resetTrace() {
+    step = -1;
+    traced = airLength;
+    drawAirLine(traced);
+    traceButton.textContent = 'Trace the line';
+    airCaption.textContent = 'Follow the line one step at a time.';
+  }
+  traceButton.addEventListener('click', () => {
+    show('air');
+    if (step === airSteps.length - 1) step = -1;
+    // Continuing early finishes the current step first.
+    traced = step < 0 ? 0 : airSteps[step][0];
+    step += 1;
+    if (reduceMotion) traced = airSteps[step][0];
+    drawAirLine(traced);
+    airCaption.textContent = airSteps[step][1];
+    traceButton.textContent = step === airSteps.length - 1 ? 'Trace it again' : `Continue (${step + 1} of ${airSteps.length})`;
+    invalidate();
   });
   const showerButton = root.querySelector('.model-shower');
   showerButton.addEventListener('click', () => {

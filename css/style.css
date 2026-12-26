@@ -332,6 +332,10 @@ main .resources-section {
   fill: #b8440f;
 }
 
+.model-controls .air-caption {
+  min-height: 4.8em;
+}
+
 .model-controls .day-story {
   min-height: 4.8em;
 }
