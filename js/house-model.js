@@ -80,11 +80,14 @@ const VIEWS = {
     from: [-8, 18, -38], at: [11.5, 9.5, 1], light: [-0.5, 0.85, -0.7],
     hide: ['peel', 'equipment'], show: ['framing'],
     labels: [
-      ['Metal siding', [20, 15.5, 0]],
-      ['10" cavity, full of cellulose', [15, 12.5, 0.1]],
-      ['Airtight sheathing', [11, 9, 0.93]],
-      ['2x8 wall, more cellulose', [7, 5.5, 0.98]],
-      ['Drywall', [3.4, 2, 1.58]]
+      ['Metal siding', [21.5, 17, 0]],
+      ['Weather barrier and furring', [19.2, 14.7, 0.05]],
+      ['Wood fiber board', [17.3, 12.4, 0.06]],
+      ['I-joists, up to the roof ledge', [14, 19.9, 0.1]],
+      ['Cellulose', [15, 9.7, 0.1]],
+      ['Taped, airtight sheathing', [10.4, 7, 0.93]],
+      ['2x8 studs and more cellulose', [7.27, 4.6, 0.98]],
+      ['Drywall', [3.2, 2.2, 1.58]]
     ]
   },
   insulation: {
@@ -218,6 +221,10 @@ export function createHouseModel(root) {
     drywall: mat({ color: '#f2f3f2' }),
     floor: mat({ color: '#d3a673' }),
     timber: mat({ color: '#c08a4e' }),
+    web: mat({ color: '#d9b981' }),
+    fiberboard: mat({ color: '#8f6a42' }),
+    weather: mat({ color: '#3d5a73' }),
+    tape: mat({ color: '#23282d' }),
     charcoal: mat({ color: '#2b3036' }),
     yellow: mat({ color: '#F9AC25' }),
     glass: mat({ color: '#a9cbe0', transparent: true, opacity: 0.45, depthWrite: false }),
@@ -350,7 +357,7 @@ export function createHouseModel(root) {
 
   // ---- Walls ---------------------------------------------------------------
   // The north wall is split so the west end can be peeled back layer by layer.
-  const PEEL = { siding: 17, ijoist: 13, sheath: 9, stud: 5 };
+  const PEEL = { siding: 20, ijoist: 14, sheath: 9, stud: 7.27 };
   const heights = { ijoist: 21.2, sheath: CEILING, stud: CEILING, drywall: 18.4 };
   const materials = { ijoist: M.cellulose, sheath: M.sheath, stud: M.cellulose, drywall: M.drywall };
   function northWall(name, y1, material) {
@@ -377,9 +384,36 @@ export function createHouseModel(root) {
     wall(side, rect(3.9, D - s1, 0, 9.6), s0, s1, M.cedar, 'shell');
     wall(side, [[s1, 0], [3.9, 0], [3.9, 9.6], [D - s1, 9.6], [D - s1, PARAPET], [s1, PARAPET]], s0, s1, M.blue, 'shell');
   });
-  // Framing members seen in the peeled wall.
-  for (let x = 13.4; x < 17; x += 1.5) box(x, x + 0.16, 0, 18.6, 0.09, 0.2, M.timber, 'framing');
-  for (let x = 5.4; x < 9; x += 1.5) box(x, x + 0.13, 0, 18.6, 0.97, 1.1, M.timber, 'framing');
+  // ---- Inside the peeled wall, from the outside in ---------------------------
+  const lumber = (x0, x1, y0, y1, z0, z1, m) => box(x0, x1, y0, y1, z0, z1, m, 'framing');
+  // Wood fiber board, then the weather barrier, then furring behind the siding
+  lumber(16.5, 20, 0, PARAPET - 0.02, 0.06, 0.1, M.fiberboard);
+  lumber(18.2, 20, 0, PARAPET - 0.02, 0.05, 0.06, M.weather);
+  for (let y = 0.3; y < PARAPET; y += 2) lumber(18.7, 20, y, y + 0.29, 0.005, 0.05, M.timber);
+  // I-joists 24" apart, unbroken past both floors and the roof to the top of
+  // the parapet: two flanges with a thin web between them
+  [12, 14, 16].forEach((x) => {
+    [[0.092, 0.225], [0.805, 0.925]].forEach(([z0, z1]) => lumber(x - 0.105, x + 0.105, 0, PARAPET - 0.13, z0, z1, M.timber));
+    lumber(x - 0.018, x + 0.018, 0, PARAPET - 0.13, 0.225, 0.805, M.web);
+  });
+  lumber(PEEL.sheath, 16.5, PARAPET - 0.13, PARAPET - 0.005, 0.092, 0.925, M.timber);
+  // Sheathing carries on past the roof and up the back of the parapet
+  lumber(PEEL.sheath, PEEL.ijoist, CEILING, PARAPET - 0.13, 0.922, 0.93, M.sheath);
+  lumber(1.7, PEEL.sheath, DECK, PARAPET - 0.005, 0.922, 0.93, M.sheath);
+  for (let y = 4; y < 20; y += 4) lumber(PEEL.sheath, PEEL.ijoist, y - 0.13, y + 0.13, 0.915, 0.922, M.tape);
+  // 2x8 studs 16" apart, one set of them for each floor
+  [[0, 8.56], [FLOOR2 - 0.1, CEILING]].forEach(([y0, y1]) => {
+    [4.6, 5.93, 7.27, 8.6].forEach((x) => lumber(x - 0.0625, x + 0.0625, y0 + 0.125, y1 - 0.25, 0.972, 1.575, M.timber));
+    lumber(4.5, PEEL.sheath, y0, y0 + 0.125, 0.972, 1.575, M.timber);
+    [0.25, 0.125].forEach((d) => lumber(4.5, PEEL.sheath, y1 - d, y1 - d + 0.118, 0.972, 1.575, M.timber));
+  });
+  // Ends of the floor and roof trusses, which rest on the stud walls
+  lumber(4.5, PEEL.stud, 8.56, FLOOR2 - 0.1, 1.0, 1.575, M.cellulose);
+  [[4.5, 8.56, FLOOR2 - 0.1], [1.7, CEILING, DECK]].forEach(([x0, y0, y1]) => {
+    lumber(x0, PEEL.sheath, y0, y0 + 0.125, 0.962, 1.1, M.timber);
+    lumber(x0, PEEL.sheath, y1 - 0.29, y1, 0.962, 1.1, M.timber);
+    for (let x = 8; x > x0; x -= 2) lumber(x - 0.146, x + 0.146, y0 + 0.125, y1 - 0.29, 0.965, 1.1, M.timber);
+  });
 
   // ---- Windows, doors, and shades --------------------------------------------
   const blinds = { E: [], S: [], W: [] };
