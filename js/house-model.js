@@ -15,6 +15,7 @@
 // another THREE class, add it to the bundle too.
 import * as THREE from './vendor/three.bundle.js';
 import { DAYS, SLAT_OVERLAP, dayAt, slatTilt, clock, createChart } from './house-day.js';
+import { WINDOW_PARTS, HEAT_PICTURE, GLASS_TOP } from './house-window.js';
 
 const { OrbitControls } = THREE;
 
@@ -87,6 +88,37 @@ function degrees(t) { return `${Math.round(t)}°F`.replace('-', '\u2212'); }
 const UNIT_SCALE = 0.005;
 function inUnit(x, y, z) { return [17.4 + (x - 640) * UNIT_SCALE, 3 + (y - 430) * UNIT_SCALE, 2.9 + z * UNIT_SCALE]; }
 
+// The window close-up is a slice of real construction, enlarged about three times.
+const SLICE_SCALE = 0.25, SLICE_Z = 5;
+function inSlice(x, y, z = 0) { return [17.4 + (x - 9.5) * SLICE_SCALE, 3 + (y - 4) * SLICE_SCALE, SLICE_Z + z * SLICE_SCALE]; }
+const LEFT = { left: true };  // text goes to the left of the dot
+const SLICE_LABELS = {
+  materials: [
+    ['Three panes of glass', inSlice(12.3, 11.6)],
+    ['Low-e coating', inSlice(10.64, 9.6), LEFT],
+    ['Argon gas', inSlice(11.85, 8.2)],
+    ['Insulating spacer', inSlice(12, 3.9)],
+    ['Aluminum, outside only', inSlice(9.75, 3.6), LEFT],
+    ['Three gaskets', inSlice(13.4, 1.12)],
+    ['Insulation in the frame', inSlice(11.9, 0.7)],
+    ['Foam', inSlice(6.5, 0.4), LEFT],
+    ['Mineral wool', inSlice(7.5, -0.6)]
+  ],
+  insulating: [
+    ['Outdoors, 10°F', inSlice(7.5, 7), LEFT], ['Indoors, 70°F', inSlice(15, 8.5)],
+    ['Middle of the glass, 66°F', inSlice(12.34, 11.5)], ['Edge of the glass, 57°F', inSlice(12.34, 4.45)]
+  ],
+  aluminum: [
+    ['Outdoors, 10°F', inSlice(7.5, 7), LEFT], ['Indoors, 70°F', inSlice(15, 8.5)],
+    ['Middle of the glass, 66°F', inSlice(12.34, 11.5)], ['Edge of the glass, 46°F', inSlice(12.34, 4.45)]
+  ]
+};
+const SLICE_TEXT = {
+  materials: 'Aluminum carries heat over a thousand times better than wood or foam does. Here it only covers the outside of the frame, for weather, and never reaches the inside.',
+  insulating: 'On a 10°F day, the cold stops partway through the glass and frame. Even the edge of the glass, the weakest spot, stays around 57°F on the inside.',
+  aluminum: 'With the aluminum spacer found in many ordinary windows, heat runs straight around the edge of the glass. The inside edge drops to about 46°F, cold enough to collect condensation when the air indoors is humid.'
+};
+
 const DAY_LABELS = [
   [(t) => `Solar, ${t.solar.toFixed(1)} kW`, [22, 22, 13.6]],
   [(t) => `Indoors, ${degrees(t.indoor)}`, [44, 14.5, 21]]
@@ -141,16 +173,16 @@ const VIEWS = {
   core: {
     from: [21.9, 5.9, 16.6], at: [17.75, 3.15, 2.9], close: true, light: [0.4, 0.6, 0.8],
     hide: ['equipment', 'solar', 'canopy', 'ground', 'foundation', 'slab', 'floor', 'shell', 'peel', 'window'], show: ['core'],
-    // [text, position, inside the cabinets, left out on small screens]
+    // Labels inside the cabinets go away with the covers on; minor ones are left off small screens.
     labels: [
       [(t) => `Outdoor air, ${degrees(t.outdoor)}`, inUnit(1400, 420, 60)],
-      [(t) => `Ground loop coil, ${degrees(t.tempered)}`, inUnit(1060, 570, 210), true],
+      [(t) => `Ground loop coil, ${degrees(t.tempered)}`, inUnit(1060, 570, 210), { inside: true }],
       [`Stale air in, ${degrees(INDOOR)}`, inUnit(117, 880, 160)],
       [(t) => `To rooms, ${degrees(t.supply)}`, inUnit(130, 1120, -162)],
       [(t) => `Stale air out, ${degrees(t.exhaust)}`, inUnit(607, 985, 160)],
-      ['Filter', inUnit(200, 640, 230), true, true],
-      ['Heat exchanger', inUnit(362, 330, 245), true],
-      ['Fan', inUnit(610, 130, 150), true, true]
+      ['Filter', inUnit(200, 640, 230), { inside: true, minor: true }],
+      ['Heat exchanger', inUnit(362, 330, 245), { inside: true }],
+      ['Fan', inUnit(610, 130, 150), { inside: true, minor: true }]
     ]
   },
   shower: {
@@ -170,6 +202,11 @@ const VIEWS = {
       ['Triple-pane glass', [32, 5, 21]],
       ['Set deep in the wall', [26.5, 3.2, 21.6]]
     ]
+  },
+  glass: {
+    from: [14.3, 5.4, 12.9], at: [17.5, 3.1, 4.5], close: true, light: [-0.3, 0.7, 0.9],
+    hide: ['equipment', 'solar', 'canopy', 'ground', 'foundation', 'slab', 'floor', 'shell', 'peel', 'window'], show: ['slice'],
+    labels: SLICE_LABELS.materials
   },
   sun: { from: [65, 54, -36], at: [25, 1, 12], lift: true, sun: true, hide: ['equipment'] },
   cold: { from: [84, 27, 94], at: [26, 8, 13], day: true, labels: DAY_LABELS },
@@ -922,6 +959,50 @@ export function createHouseModel(root) {
     core.heat.forEach(({ dot }, i) => { dot.scale.setScalar(i < Math.max(3, share * core.heat.length) ? 1 : 0.001); });
   }
 
+  // ---- Inside the window ---------------------------------------------------------------
+  const heatPictures = {};
+  {
+    const DEEP = 15;  // inches of window behind the cut
+    const colors = {
+      cedar: '#d6924e', fiberboard: '#8a5a2e', timber: '#d9a866', web: '#c39a5f', mineralWool: '#b9b36a', cellulose: '#6b8f3c',
+      sheath: '#d8b98a', drywall: '#ece9e2', foam: '#f0cf72', metal: '#4a525b', white: '#ffffff', frameWood: '#c98f4f',
+      frameCore: '#f7dc8c', gasket: '#15181b', spacer: '#d0560f'
+    };
+    const solids = {};
+    Object.entries(colors).forEach(([name, color]) => { solids[name] = mat({ color }); });
+    const paneEdge = mat({ color: '#3f8f8a' }), film = mat({ color: '#e9a53a', transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
+    const pane = mat({ color: '#bfe3e0', transparent: true, opacity: 0.2, depthWrite: false });
+    const block = (points, z0, z1, material) => {
+      const shape = new THREE.Shape(points.map(([x, y]) => { const p = inSlice(x, y); return new THREE.Vector2(p[0], p[1]); }));
+      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: (z1 - z0) * SLICE_SCALE, bevelEnabled: false }), material);
+      m.position.z = inSlice(0, 0, z0)[2];
+      return add(m, 'slice');
+    };
+    WINDOW_PARTS.forEach(({ material, points }) => {
+      if (material === 'argon') return;
+      if (material === 'pane') {
+        block(points, -DEEP, -0.1, pane);
+        block(points, -0.1, 0, paneEdge);
+      } else {
+        block(points, -DEEP, 0, solids[material]);
+      }
+    });
+    // Coatings on the inner faces of the outer and inner panes
+    [10.64, 12.16].forEach((x) => block([[x - 0.01, 4.05], [x + 0.01, 4.05], [x + 0.01, GLASS_TOP], [x - 0.01, GLASS_TOP]], -DEEP, 0, film));
+
+    // Calculated temperatures, laid over the cut
+    const { x0, x1, y0, y1 } = HEAT_PICTURE;
+    ['insulating', 'aluminum'].forEach((name) => {
+      const map = new THREE.TextureLoader().load(`img/window-${name}.png`, () => invalidate());
+      map.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry((x1 - x0) * SLICE_SCALE, (y1 - y0) * SLICE_SCALE),
+        new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false }));
+      m.position.set(...inSlice((x0 + x1) / 2, (y0 + y1) / 2, 0.04));
+      m.renderOrder = 3;
+      heatPictures[name] = add(m, 'sliceHeat');
+    });
+  }
+
   // ---- Shower heat recovery ------------------------------------------------------------
   // The drain runs down through a coil of incoming cold water, which goes on to
   // the water heater. Each flow is a route that beads travel along.
@@ -1113,11 +1194,11 @@ export function createHouseModel(root) {
   function placeLabels() {
     const w = stage.clientWidth, h = stage.clientHeight;
     const placed = [];
-    labels.forEach(({ el, at }) => {
+    labels.forEach(({ el, at, left }) => {
       const p = at.clone().project(camera);
       el.hidden = p.z > 1;
       const x = (p.x + 1) / 2 * w;
-      el.classList.toggle('flip', x + el.offsetWidth > w - 4);
+      el.classList.toggle('flip', Boolean(left && x > el.offsetWidth + 14) || x + el.offsetWidth > w - 4);
       const y = (1 - p.y) / 2 * h;
       el.style.transform = `translate(${x}px, ${y}px)`;
       placed.push({ el, x: el.classList.contains('flip') ? x - el.offsetWidth - 10 : x, y, w: el.offsetWidth + 10 });
@@ -1308,7 +1389,7 @@ export function createHouseModel(root) {
     days[name].write(dayAt(name, DAYS[name].start));
   });
 
-  const HIDDEN = ['framing', 'air', 'vent', 'oldHouse', 'core', 'covers', 'shower', 'flow', 'capX', 'capAir', 'capY'];
+  const HIDDEN = ['framing', 'air', 'vent', 'oldHouse', 'core', 'covers', 'slice', 'sliceHeat', 'shower', 'flow', 'capX', 'capAir', 'capY'];
   const coverButton = root.querySelector('.model-covers');
   let current = null;
   function show(name, instant) {
@@ -1348,6 +1429,7 @@ export function createHouseModel(root) {
       raiseShades();
     }
     if (name === 'core') setCovers(false);
+    if (name === 'glass') setSlice('materials');
     makeLabels();
     if (name === 'air') resetTrace();
     writeLabels();
@@ -1357,14 +1439,29 @@ export function createHouseModel(root) {
 
   function makeLabels() {
     labelLayer.replaceChildren();
-    labels = (VIEWS[current].labels || []).filter(([, , inside, minor]) => !(inside && covered) && !(minor && stage.clientWidth < 500)).map(([text, at]) => {
+    labels = (VIEWS[current].labels || []).filter(([, , o = {}]) => !(o.inside && covered) && !(o.minor && stage.clientWidth < 500)).map(([text, at, options = {}]) => {
       const el = document.createElement('span');
       el.className = 'model-label';
       el.append(document.createElement('span'));
       labelLayer.append(el);
-      return { el, text, at: new THREE.Vector3(...at) };
+      return { el, text, left: options.left, at: new THREE.Vector3(...at) };
     });
   }
+
+  const sliceButtons = root.querySelectorAll('[data-slice]');
+  function setSlice(mode) {
+    VIEWS.glass.labels = SLICE_LABELS[mode];
+    Object.entries(heatPictures).forEach(([name, m]) => { m.visible = name === mode; });
+    sliceButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.slice === mode)));
+    root.querySelector('.slice-readout').textContent = SLICE_TEXT[mode];
+  }
+  sliceButtons.forEach((b) => b.addEventListener('click', () => {
+    show('glass');
+    setSlice(b.dataset.slice);
+    makeLabels();
+    writeLabels();
+    invalidate();
+  }));
 
   let covered = false;
   function setCovers(on) {
