@@ -250,6 +250,112 @@ main .resources-section {
   background: var(--door);
 }
 
+/* A day in the life */
+.has-model .features > .day-heading {
+  justify-content: flex-end;
+  min-height: 45vh;
+}
+
+.has-model .features > :is([data-view="cold"], [data-view="hot"]) {
+  padding-block: 4rem;
+}
+
+.day-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.model-controls .day-bar button {
+  min-width: 8.2em;
+  margin: 0;
+}
+
+.day-time {
+  color: var(--siding);
+  font-size: 1.7rem;
+  font-weight: 600;
+}
+
+.day-chart {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.day-chart text {
+  fill: var(--text);
+  font-size: 13px;
+}
+
+.day-chart .name {
+  font-weight: 600;
+  stroke: var(--sky);
+  stroke-width: 4;
+  paint-order: stroke;
+}
+
+.day-chart .grid {
+  stroke: rgba(43, 48, 54, 0.18);
+}
+
+.day-chart .marker {
+  stroke: var(--canopy);
+}
+
+.day-chart polyline {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.day-chart circle {
+  stroke: var(--sky);
+  stroke-width: 2;
+}
+
+.day-chart polyline.outdoor {
+  stroke: #1c5fae;
+}
+
+.day-chart polyline.indoor {
+  stroke: #b8440f;
+}
+
+.day-chart circle.outdoor {
+  fill: #1c5fae;
+}
+
+.day-chart circle.indoor {
+  fill: #b8440f;
+}
+
+.model-controls .day-story {
+  min-height: 4.8em;
+}
+
+.day-facts {
+  margin: 0.75rem 0;
+  font-size: 1rem;
+}
+
+.day-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.2rem 0;
+  border-top: 1px solid rgba(43, 48, 54, 0.18);
+}
+
+.day-facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .model-stage {
   position: sticky;
   top: 4vh;
@@ -436,6 +542,10 @@ h2 + .entry {
     justify-content: flex-start;
     min-height: 62vh;
     padding-top: 2rem;
+  }
+
+  .has-model .features > .day-heading {
+    min-height: 0;
   }
 
   .has-model .features h3 {

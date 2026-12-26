@@ -14,6 +14,7 @@
 // three.bundle.js is three.js 0.188.0 cut down to the exports used here. To use
 // another THREE class, add it to the bundle too.
 import * as THREE from './vendor/three.bundle.js';
+import { DAYS, SLAT_OVERLAP, dayAt, slatTilt, clock, createChart } from './house-day.js';
 
 const { OrbitControls } = THREE;
 
@@ -66,6 +67,11 @@ const OPENINGS = {
     { u: 10.4, w: 2.25, y: 11.5, top: 17.13, shade: true }
   ]
 };
+
+const DAY_LABELS = [
+  [(t) => `Solar, ${t.solar.toFixed(1)} kW`, [22, 22, 13.6]],
+  [(t) => `Indoors, ${degrees(t.indoor)}`, [44, 14.5, 21]]
+];
 
 // One view for each data-view in the Key Features section of index.html.
 const VIEWS = {
@@ -124,7 +130,10 @@ const VIEWS = {
       ['Set deep in the wall', [26.5, 3.2, 21.6]]
     ]
   },
-  sun: { from: [65, 54, -36], at: [25, 1, 12], lift: true, sun: true, hide: ['equipment'] }
+  sun: { from: [65, 54, -36], at: [25, 1, 12], lift: true, sun: true, hide: ['equipment'] },
+  cold: { from: [84, 27, 94], at: [26, 8, 13], day: true, labels: DAY_LABELS },
+  // The camera moves to the southwest once the sun is on the west windows.
+  hot: { from: [84, 27, 94], fromAfternoon: [-34, 27, 92], at: [26, 8, 13], day: true, labels: DAY_LABELS }
 };
 
 // Air temperatures through the ventilation system, in Fahrenheit. The ground
@@ -143,7 +152,7 @@ function degrees(t) { return `${Math.round(t)}°F`.replace('-', '\u2212'); }
 
 const SUNS = {
   winter: { angle: 21.6, shades: 0, text: 'In late December the noon sun is only about 22° high. It shines deep into the room and warms it for free.' },
-  summer: { angle: 68.5, shades: 1, text: 'In late June the noon sun is about 68° high. The shades lower to keep direct sun out before it reaches the glass.' }
+  summer: { angle: 68.5, shades: 1, text: 'In late June the noon sun is about 68° high. The shades lower and their slats stay nearly flat, which blocks direct sun but lets daylight in.' }
 };
 
 function canvasTexture(size, draw, repeatX, repeatY) {
@@ -198,10 +207,6 @@ export function createHouseModel(root) {
       g.fillRect((i * 53) % s, (i * 97 + (i * i) % 31) % s, 4, 2);
     }
   }, 0.5, 0.5);
-  const slats = canvasTexture(64, (g, s) => {
-    g.fillStyle = '#59636b'; g.fillRect(0, 0, s, s);
-    g.fillStyle = '#23282d'; g.fillRect(0, 0, s, s * 0.35);
-  }, 1, 1 / 0.28);
 
   const mat = (options) => new THREE.MeshLambertMaterial({ clippingPlanes: planes, ...options });
   const M = {
@@ -216,7 +221,7 @@ export function createHouseModel(root) {
     charcoal: mat({ color: '#2b3036' }),
     yellow: mat({ color: '#F9AC25' }),
     glass: mat({ color: '#a9cbe0', transparent: true, opacity: 0.45, depthWrite: false }),
-    slats: mat({ map: slats, side: THREE.DoubleSide }),
+    slats: mat({ color: '#66717a' }),
     concrete: mat({ color: '#b3b8ba' }),
     foam: mat({ color: '#f4d58c' }),
     membrane: mat({ color: '#d9dddf' }),
@@ -304,11 +309,18 @@ export function createHouseModel(root) {
   // A slab of wall from depth d0 to d1, with openings cut out. `outline` is a
   // list of [u, y] corners.
   function wall(side, outline, d0, d1, material, part) {
+    // The end walls' blue siding is L-shaped, so being within its bounds is not
+    // enough: the middle of the opening has to be inside the outline itself.
+    const inside = (u, y) => outline.reduce((hit, [ua, ya], i) => {
+      const [ub, yb] = outline[(i + 1) % outline.length];
+      return (ya > y) !== (yb > y) && u < ua + (y - ya) / (yb - ya) * (ub - ua) ? !hit : hit;
+    }, false);
     const shape = new THREE.Shape(outline.map(([u, y]) => new THREE.Vector2(u, y)));
     const us = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
     const u0 = Math.min(...us), u1 = Math.max(...us), y0 = Math.min(...ys), y1 = Math.max(...ys);
     OPENINGS[side].forEach((o) => {
-      if (o.u > u0 && o.u + o.w < u1 && o.y > y0 && o.top < y1) {
+      if (o.u > u0 && o.u + o.w < u1 && o.y > y0 && o.top < y1 &&
+        inside(o.u + o.w / 2, (o.y + o.top) / 2)) {
         shape.holes.push(new THREE.Path([[o.u, o.y], [o.u, o.top], [o.u + o.w, o.top], [o.u + o.w, o.y]]
           .map(([u, y]) => new THREE.Vector2(u, y))));
       }
@@ -370,7 +382,7 @@ export function createHouseModel(root) {
   for (let x = 5.4; x < 9; x += 1.5) box(x, x + 0.13, 0, 18.6, 0.97, 1.1, M.timber, 'framing');
 
   // ---- Windows, doors, and shades --------------------------------------------
-  const blinds = [];
+  const blinds = { E: [], S: [], W: [] };
   Object.keys(OPENINGS).forEach((side) => {
     OPENINGS[side].forEach((o) => {
       // Place a box using wall coordinates: u along, d inward from the siding.
@@ -398,19 +410,34 @@ export function createHouseModel(root) {
       put(o.u + f, u1 - f, o.y + f, o.top - f, 0.93, 0.96, M.glass);
       if (o.shade) {
         const h = o.top - o.y - 2 * t;
-        const g = new THREE.PlaneGeometry(o.w - 2 * t, h);
-        const uv = g.attributes.uv;
-        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * h);
-        g.translate(0, -h / 2, 0);  // scale from the top edge
-        const m = new THREE.Mesh(g, M.slats);
+        // One shade is a row of slats. Local z points outdoors.
+        const count = Math.round(h / 0.27), pitch = h / count;
+        const slat = new THREE.BoxGeometry(o.w - 2 * t, 0.012, pitch * SLAT_OVERLAP);
+        const m = new THREE.InstancedMesh(slat, M.slats, count);
+        m.frustumCulled = false;  // its bounds change as it lowers
         const mid = o.u + o.w / 2, d = 0.4;
         if (side === 'S') m.position.set(mid, o.top - t, D - d);
         if (side === 'E') { m.position.set(L - d, o.top - t, mid); m.rotation.y = Math.PI / 2; }
-        if (side === 'W') { m.position.set(d, o.top - t, mid); m.rotation.y = Math.PI / 2; }
-        blinds.push(add(m, 'window'));
+        if (side === 'W') { m.position.set(d, o.top - t, mid); m.rotation.y = -Math.PI / 2; }
+        blinds[side].push({ mesh: add(m, 'window'), count, pitch });
       }
     });
   });
+
+  // Lower one side's shades by a fraction and tilt their slats, outer edge down.
+  const slatAt = new THREE.Object3D();
+  function placeSlats(side, lowered, tilt) {
+    blinds[side].forEach(({ mesh, count, pitch }) => {
+      const step = 0.013 + (pitch - 0.013) * lowered;
+      for (let i = 0; i < count; i++) {
+        slatAt.position.y = -(i + 0.5) * step;
+        slatAt.rotation.x = tilt * lowered;
+        slatAt.updateMatrix();
+        mesh.setMatrixAt(i, slatAt.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+  }
 
   // ---- Floors, roof, and foundation ----------------------------------------------
   const inner = LAYERS.drywall[1];
@@ -665,7 +692,9 @@ export function createHouseModel(root) {
   function invalidate() {
     if (!queued) { queued = true; requestAnimationFrame(frame); }
   }
-  let move = null, shade = 0, shadeGoal = 0, last = 0;
+  let move = null, last = 0;
+  const shades = {};
+  Object.keys(blinds).forEach((side) => { shades[side] = { lowered: 0, tilt: 0, down: false, tiltGoal: 0 }; });
   function frame(now) {
     queued = false;
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
@@ -682,11 +711,25 @@ export function createHouseModel(root) {
       ).add(controls.target);
       if (move.t === 1) move = null; else busy = true;
     }
-    if (shade !== shadeGoal) {
-      const step = reduceMotion ? 1 : dt / 1.2;
-      shade = shadeGoal > shade ? Math.min(shadeGoal, shade + step) : Math.max(shadeGoal, shade - step);
-      blinds.forEach((b) => { b.scale.y = Math.max(0.04, shade); });
-      busy = busy || shade !== shadeGoal;
+    Object.entries(shades).forEach(([side, s]) => {
+      const goal = s.down ? 1 : 0;
+      if (s.lowered === goal && s.tilt === s.tiltGoal) return;
+      const step = reduceMotion ? 2 : dt / 1.2;
+      const toward = (v, to) => v + Math.min(step, Math.max(-step, to - v));
+      s.lowered = toward(s.lowered, goal);
+      s.tilt = toward(s.tilt, s.tiltGoal);
+      if (Math.abs(s.tilt - s.tiltGoal) < 1e-4) s.tilt = s.tiltGoal;
+      placeSlats(side, s.lowered, s.tilt);
+      busy = busy || s.lowered !== goal || s.tilt !== s.tiltGoal;
+    });
+    if (playing) {
+      const box = stage.getBoundingClientRect();
+      if (current !== playing || box.bottom <= 0 || box.top >= innerHeight) {
+        play(null);
+      } else {
+        setHour(playing, (days[playing].hour + dt * 24 / 20) % 24);  // a day in 20 seconds
+        busy = true;
+      }
     }
     if (showering && current === 'shower' && !reduceMotion) {
       const box = stage.getBoundingClientRect();
@@ -702,12 +745,14 @@ export function createHouseModel(root) {
     if (busy) invalidate();
   }
   controls.addEventListener('change', invalidate);
-  controls.addEventListener('start', () => { move = null; });
+  let turned = false;  // someone has turned the house since this view opened
+  controls.addEventListener('start', () => { move = null; turned = true; });
 
   function fit() { return Math.max(1, 1.25 / camera.aspect); }
   function goTo(view, instant) {
     const target1 = new THREE.Vector3(...view.at);
-    const offset = new THREE.Vector3(...view.from).sub(target1).multiplyScalar(fit());
+    const from = view.fromAfternoon && moment.hour >= AFTERNOON ? view.fromAfternoon : view.from;
+    const offset = new THREE.Vector3(...from).sub(target1).multiplyScalar(fit());
     const s1 = new THREE.Spherical().setFromVector3(offset);
     const s0 = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
     const turn = s1.theta - s0.theta;
@@ -756,17 +801,27 @@ export function createHouseModel(root) {
   let showering = false;
   let air;
 
-  function setShades(down) {
-    shadeGoal = down ? 1 : 0;
-    shadeButton.textContent = down ? 'Raise the shades' : 'Lower the shades';
+  function setShade(side, down, tilt) {
+    shades[side].down = down;
+    if (down) shades[side].tiltGoal = tilt;  // keep the tilt while it rises
     invalidate();
+  }
+  function raiseShades() {
+    Object.keys(shades).forEach((side) => setShade(side, false));
+  }
+  // The noon sun only reaches the south side.
+  function setNoonShades(down) {
+    raiseShades();
+    const a = SUNS[season].angle * Math.PI / 180;
+    setShade('S', down, slatTilt([0, Math.sin(a), Math.cos(a)], 'S'));
+    shadeButton.textContent = down ? 'Raise the shades' : 'Lower the shades';
   }
   function setSeason(name) {
     season = name;
     seasonButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.season === name)));
     const a = SUNS[name].angle * Math.PI / 180;
     aimSun(0, Math.sin(a), Math.cos(a));
-    setShades(SUNS[name].shades === 1);
+    setNoonShades(SUNS[name].shades === 1);
     sunReadout.textContent = SUNS[name].text;
   }
 
@@ -792,15 +847,121 @@ export function createHouseModel(root) {
   }
   function writeLabels() {
     labels.forEach(({ el, text }) => {
-      el.firstChild.textContent = typeof text === 'function' ? text(air) : text;
+      el.firstChild.textContent = typeof text === 'function' ? text(VIEWS[current].day ? moment : air) : text;
     });
   }
+
+  // ---- A day in the life -------------------------------------------------------------------
+  const days = {};
+  const AFTERNOON = 13.5;
+  let moment = null;
+  let playing = null;
+  const LAWN = M.lawn.color.clone(), SNOW = new THREE.Color('#f1f5f8');
+  const NIGHT = new THREE.Color('#1b2b45'), DUSK = new THREE.Color('#e2ae90');
+  const LOW_SUN = new THREE.Color('#ff9a52'), HIGH_SUN = sun.color.clone();
+  const MOONLIGHT = new THREE.Color('#8ea6d6'), DAYLIGHT = ambient.color.clone();
+  const LAMPS = new THREE.Color('#ffc66a'), GLASS = M.glass.opacity;
+  const ramp = (v, from, to) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+
+  function setHour(name, hour) {
+    const day = days[name];
+    day.hour = hour;
+    const now = dayAt(name, hour);
+    day.write(now);
+    if (current !== name) return;
+    const crossed = moment && (moment.hour >= AFTERNOON) !== (hour >= AFTERNOON);
+    moment = now;
+    if (crossed && VIEWS[name].fromAfternoon && !turned) goTo(VIEWS[name]);
+    const up = now.elevation;
+    const sky = NIGHT.clone().lerp(DUSK, ramp(up, -9, 0)).lerp(new THREE.Color(DAYS[name].sky), ramp(up, 0, 10));
+    scene.background = sky;
+    if (up > 0) aimSun(...now.sun);
+    sun.color.lerpColors(LOW_SUN, HIGH_SUN, ramp(up, 0, 18));
+    sun.intensity = 2.8 * ramp(up, 0, 8);
+    ambient.color.lerpColors(MOONLIGHT, DAYLIGHT, ramp(up, -6, 6));
+    ambient.intensity = 0.7 + 1.1 * ramp(up, -6, 10);
+    M.lawn.color.copy(DAYS[name].snow ? SNOW : LAWN);
+    // Lamps are on after dark, until bedtime
+    const lamps = hour > 5.75 && hour < 22.5 ? 1 - ramp(up, -4, 3) : 0;
+    M.glass.emissive.copy(LAMPS).multiplyScalar(lamps * 0.9);
+    M.glass.opacity = GLASS + 0.4 * lamps;
+    Object.entries(now.shades).forEach(([side, s]) => setShade(side, s.down, s.tilt));
+    writeLabels();
+    invalidate();
+  }
+  function clearDay() {
+    if (!moment) return;
+    moment = null;
+    scene.background = null;
+    sun.color.copy(HIGH_SUN);
+    ambient.color.copy(DAYLIGHT);
+    M.lawn.color.copy(LAWN);
+    M.glass.emissive.set(0);
+    M.glass.opacity = GLASS;
+  }
+  function play(name) {
+    playing = name;
+    Object.entries(days).forEach(([key, day]) => { day.button.textContent = key === name ? 'Pause' : 'Play the day'; });
+    invalidate();
+  }
+
+  root.querySelectorAll('[data-day]').forEach((panel) => {
+    const name = panel.dataset.day;
+    const make = (tag, className, text) => {
+      const el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text) el.textContent = text;
+      return el;
+    };
+    const choose = (hour) => { play(null); show(name); setHour(name, hour); };
+    const chart = createChart(name, choose);
+    const range = make('input');
+    Object.assign(range, { type: 'range', min: 0, max: 23.75, step: 0.25 });
+    range.setAttribute('aria-label', 'Time of day');
+    range.addEventListener('input', () => choose(Number(range.value)));
+    const bar = make('div', 'day-bar');
+    const time = make('output', 'day-time');
+    const button = make('button', '', 'Play the day');
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      if (playing === name) { play(null); return; }
+      show(name);
+      play(name);
+    });
+    bar.append(time, button);
+    const story = make('p', 'day-story');
+    const facts = make('dl', 'day-facts');
+    const values = ['Outdoors', 'Indoors', 'Fresh air after the buried loop', 'Solar from the house roof', 'Heat pump', 'Shades'].map((label) => {
+      const row = make('div');
+      const value = make('dd');
+      row.append(make('dt', '', label), value);
+      facts.append(row);
+      return value;
+    });
+    panel.append(bar, chart.svg, range, story, facts,
+      make('p', 'model-note', 'This is a simulated clear day, not recorded data. The sun\u2019s position is calculated for Saint Paul.'));
+    days[name] = {
+      hour: DAYS[name].start, button,
+      write(now) {
+        range.value = now.hour;
+        time.textContent = clock(now.hour);
+        range.setAttribute('aria-valuetext', clock(now.hour));
+        chart.move(now.hour);
+        if (story.textContent !== now.story) story.textContent = now.story;
+        [degrees(now.outdoor), degrees(now.indoor), degrees(airTemperatures(now.outdoor).tempered),
+          now.solar < 0.05 ? 'None' : `${now.solar.toFixed(1)} kW`, now.heatPump, now.shadesText
+        ].forEach((text, i) => { if (values[i].textContent !== text) values[i].textContent = text; });
+      }
+    };
+    days[name].write(dayAt(name, DAYS[name].start));
+  });
 
   const HIDDEN = ['framing', 'air', 'vent', 'oldHouse', 'shower', 'flow', 'capX', 'capY'];
   let current = null;
   function show(name, instant) {
     if (name === current) return;
     current = name;
+    turned = false;
     const view = VIEWS[name];
     ghostOpacity = view.ghostOpacity || 0.09;
     ghosts.forEach((g) => { g.opacity = ghostOpacity; });
@@ -822,11 +983,14 @@ export function createHouseModel(root) {
     });
     ambient.intensity = view.sun ? 1.5 : 2.1;
     sun.intensity = view.sun ? 3.2 : 2.4;
+    if (!view.day) clearDay();
     if (view.sun) {
       setSeason(season);
+    } else if (view.day) {
+      setHour(name, days[name].hour);
     } else {
       aimSun(...(view.light || [0.6, 0.85, 0.6]));
-      setShades(false);
+      raiseShades();
     }
     labelLayer.replaceChildren();
     labels = (view.labels || []).map(([text, at]) => {
@@ -854,7 +1018,7 @@ export function createHouseModel(root) {
   }));
   shadeButton.addEventListener('click', () => {
     show('sun');
-    setShades(shadeGoal === 0);
+    setNoonShades(!shades.S.down);
   });
   const showerButton = root.querySelector('.model-shower');
   showerButton.addEventListener('click', () => {
@@ -888,6 +1052,7 @@ export function createHouseModel(root) {
 
   function nudge(dTheta, dPhi, zoom) {
     move = null;
+    turned = true;
     const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
     s.theta += dTheta;
     s.phi = Math.min(controls.maxPolarAngle, Math.max(0.1, s.phi + dPhi));
@@ -918,7 +1083,7 @@ export function createHouseModel(root) {
   }
   resize();
   new ResizeObserver(resize).observe(stage);
-  blinds.forEach((b) => { b.scale.y = 0.04; });
+  Object.keys(blinds).forEach((side) => placeSlats(side, 0, 0));
   setOutdoor(Number(slider.value));
   show(readingStep().dataset.view, true);
 }
