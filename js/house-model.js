@@ -1,7 +1,7 @@
 /*
  * Explorable 3D model of the house.
  *
- * Units are feet, scaled from the architect's elevations and sections:
+ * Units are feet:
  *   x runs west to east (0 to 50.7), y is up from the first floor,
  *   z runs north to south (0 to 22).
  *
@@ -587,7 +587,7 @@ export function createHouseModel(root) {
   pipe([[17.4, 9.4, 9], [8, 9.4, 9]], 0.4, M.supply);
   pipe([[16.6, 5, 2.9], [16.6, 9.0, 2.9], [16.6, 9.0, 15], [44, 9.0, 15]], 0.4, M.stale);
 
-  // Footprint of the house that stood here from 1892, from the site plan
+  // Footprint of the house that stood here from 1892
   const OLD = { x0: 5.1, x1: 55.9, z0: 34.8, z1: 52 };
   box(OLD.x0, OLD.x1, GRADE, GRADE + 0.03, OLD.z0, OLD.z1, M.outlineFill, 'oldHouse');
   [[OLD.x0, OLD.x1, OLD.z0, OLD.z0 + 0.4], [OLD.x0, OLD.x1, OLD.z1 - 0.4, OLD.z1],
