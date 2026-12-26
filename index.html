@@ -65,93 +65,79 @@
       </div>
     </section>
 
-    <section class="model-section" hidden>
-      <div class="container">
-      <h2>Explore the House</h2>
-      <p>This 3D model is built from the architect's drawings. Drag to turn it, and choose a feature to look inside.</p>
-      <div class="model">
-        <ul class="model-views"></ul>
-        <div class="model-stage">
-          <div class="model-labels" aria-hidden="true"></div>
-          <div class="model-zoom">
-            <button type="button" class="model-in" aria-label="Zoom in">+</button>
-            <button type="button" class="model-out" aria-label="Zoom out">&minus;</button>
-          </div>
-        </div>
-      </div>
-      <div class="model-sun" hidden>
-        <p></p>
-        <button type="button" data-season="winter" aria-pressed="true">Winter noon</button>
-        <button type="button" data-season="summer" aria-pressed="false">Summer noon</button>
-        <button type="button" class="model-shade">Lower the shades</button>
-      </div>
-      </div>
-    </section>
-
     <section class="features-section">
       <div class="container">
-      <h2>Key Features of Our Passive House</h2>
+      <div class="model-stage" hidden>
+        <div class="model-labels" aria-hidden="true"></div>
+        <div class="model-zoom">
+          <button type="button" class="model-in" aria-label="Zoom in">+</button>
+          <button type="button" class="model-out" aria-label="Zoom out">&minus;</button>
+        </div>
+      </div>
 
-      <article class="entry">
+      <div class="features">
+      <header data-view="house">
+        <h2>Key Features of Our Passive House</h2>
+        <p class="model-only" hidden>This 3D model is built from the architect's drawings. Scroll to see each feature, or drag the house to turn it.</p>
+      </header>
+
+      <article class="entry" data-view="walls">
         <h3>Double-Wall Construction</h3>
         <div class="entry-body">
           <p>The house features double-wall construction that reduces thermal bridging and creates space for additional insulation, enhancing the thermal envelope of the building. Exterior walls are built using 2x8 timber, followed by an air and moisture barrier, followed by a 10" cavity built from I-joists. Finally, the outer cladding is a durable, very low maintenance metal siding.</p>
         </div>
       </article>
 
-      <article class="entry">
+      <article class="entry" data-view="insulation">
         <h3>Extra Thick Insulation</h3>
         <div class="entry-body">
           <p>Our walls are 18 inches thick and have dense-pack cellulose insulation blown into them, giving an insulation value of approximately R-60. This is significantly more insulation than conventional homes, which typically have R-17. This extra insulation dramatically reduces heat transfer and maintains comfortable temperatures year-round with minimal energy input.</p>
 
           <p>While there is no attic, we do have room for 20 inches of dense-packed cellulose insulation below the roof, giving us roughly R-87 of insulation at the top. Similarly, the foundation walls are made using 6 inch insulated concrete forms (ICF) with an additional 6 inches of foam wrapping that. Our concrete slab has more than 10 inches of foam beneath it, too.</p>
         </div>
-        <figure class="wall-figure">
-          <svg viewBox="20 0 580 364" role="img" aria-labelledby="wall-title">
-            <title id="wall-title">Slice through our 18 inch, R-60 wall next to a typical R-17 wall drawn at the same scale</title>
-            <text x="20" y="24" class="lead">Our wall, R-60</text>
-            <rect x="20" y="40" width="10" height="200" fill="#28588a"/>
-            <rect x="30" y="40" width="120" height="200" fill="#e9dcc4"/><path d="M35 49q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 66q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 83q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 100q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 117q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 134q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 151q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 168q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 185q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 202q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 219q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0" fill="none" stroke="#c3ad86" stroke-width="1.6"/>
-            <rect x="150" y="40" width="5" height="200" fill="#5f8a3c"/>
-            <rect x="155" y="40" width="87" height="200" fill="#e9dcc4"/><path d="M160 49q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 66q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 83q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 100q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 117q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 134q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 151q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 168q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 185q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 202q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 219q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0" fill="none" stroke="#c3ad86" stroke-width="1.6"/>
-            <rect x="242" y="40" width="6" height="200" fill="#8b9296"/>
-            <g class="note"><path d="M25 240v108M90 240v80M152.500 240v52M200 240v24"/><text x="207" y="270">2x8 timber</text><text x="160" y="298">Air and moisture barrier</text><text x="97" y="326">10" I-joist cavity</text><text x="32" y="354">Metal siding</text></g>
-            <g transform="translate(-50)">
-            <text x="440" y="24" class="lead">Typical wall, R-17</text>
-            <rect x="440" y="40" width="7" height="200" fill="#8b9296"/><rect x="447" y="40" width="66" height="200" fill="#f0d3d3"/><path d="M452 49q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 66q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 83q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 100q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 117q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 134q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 151q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 168q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 185q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 202q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 219q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0" fill="none" stroke="#d3a3a3" stroke-width="1.6"/><rect x="513" y="40" width="6" height="200" fill="#8b9296"/>
-            </g>
-          </svg>
-          <figcaption>Outdoors is on the left of each wall. Both are drawn at the same scale.</figcaption>
-        </figure>
       </article>
 
-      <article class="entry">
+      <article class="entry" data-view="air">
         <h3>Air Tightness</h3>
         <div class="entry-body">
           <p>The house has been meticulously sealed and tested to prevent air leakage, eliminating drafts and ensuring the ventilation system works efficiently to maintain excellent indoor air quality. Modern code-built homes are required to have an ACH50 (air changes per hour at 50 pascals) of less than 3.0. Our home was tested to 0.38 ACH50.</p>
         </div>
       </article>
 
-      <article class="entry">
+      <article class="entry" data-view="vent">
         <h3>Energy Recovery Ventilator (ERV)</h3>
         <div class="entry-body">
           <p>A very airtight home still needs to get fresh air from outside. To do this, our home uses an ERV to continuously exchange indoor and outdoor air while recovering heat (or cold) from the exhaust air. A ground-coupled coolant loop in the side yard pre-conditions incoming air, further reducing heating and cooling demands. This system also acts as our shower exhaust fan, automatically boosting to remove the extra moisture when we take a shower or cook a meal.</p>
+          <div class="model-only model-controls" hidden>
+            <label for="outdoor">Outdoor temperature: <output class="outdoor-value" for="outdoor">10°F</output></label>
+            <input type="range" id="outdoor" min="-20" max="95" value="10">
+            <p class="air-readout"></p>
+            <p class="model-note">Duct routes in the model are simplified.</p>
+          </div>
         </div>
       </article>
 
-      <article class="entry">
+      <article class="entry" data-view="window">
         <h3>High-Performance Windows</h3>
         <div class="entry-body">
           <p>Our large, south-facing triple-glazed windows are designed to maximize solar heat gain in winter while external shades prevent overheating in summer, providing natural light and passive solar heating. The windows are built using special components that reduce thermal bridging between the inside conditioned space and outside. Our high performance windows have triple gaskets that seal on all four sides but can still open using a tilt and turn mechanism, allowing us to get a great breeze when its nice outside.</p>
         </div>
       </article>
 
-      <article class="entry">
+      <article class="entry" data-view="sun">
         <h3>Automated Exterior Shades</h3>
         <div class="entry-body">
           <p>Our home features exterior shades that work with the Loxone smart home system to automatically regulate indoor temperature. When room temperature reaches 72°F, the system closes the shades to prevent overheating. Throughout the day, the shades automatically adjust to block direct sunlight while still allowing natural light to enter, maintaining comfort without sacrificing daylight.</p>
+          <div class="model-only model-controls" hidden>
+            <button type="button" data-season="winter" aria-pressed="true">Winter noon</button>
+            <button type="button" data-season="summer" aria-pressed="false">Summer noon</button>
+            <button type="button" class="model-shade">Lower the shades</button>
+            <p class="sun-readout"></p>
+            <p class="model-note">The model looks down at the first floor, with the upper floor lifted away.</p>
+          </div>
         </div>
       </article>
+      </div>
       </div>
     </section>
 
@@ -335,8 +321,6 @@
 
   <script src="js/hero.js"></script>
   <script src="js/house-model-loader.js"></script>
-  <script src="js/shade-interactive.js"></script>
-  <script src="js/erv-interactive.js"></script>
 </body>
 
 </html>

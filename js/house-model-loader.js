@@ -1,11 +1,17 @@
 /* Loads the 3D house model when its section nears the viewport. */
 (function () {
   'use strict';
-  var section = document.querySelector('.model-section');
+  var section = document.querySelector('.features-section');
   if (!section || !window.IntersectionObserver || !window.ResizeObserver) return;
   var probe = document.createElement('canvas');
   if (!probe.getContext('webgl2')) return;  // the page works without the model
-  section.hidden = false;
+
+  // Lay the page out for the model right away so nothing jumps when it loads.
+  function setModel(on) {
+    section.classList.toggle('has-model', on);
+    section.querySelectorAll('.model-only, .model-stage').forEach(function (el) { el.hidden = !on; });
+  }
+  setModel(true);
 
   var base = document.currentScript.src;
   var observer = new IntersectionObserver(function (entries) {
@@ -16,8 +22,8 @@
       section.classList.add('ready');
     }).catch(function (error) {
       console.error(error);
-      section.hidden = true;
+      setModel(false);
     });
-  }, { rootMargin: '800px' });
+  }, { rootMargin: '300px' });
   observer.observe(section);
 })();

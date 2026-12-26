@@ -8,7 +8,8 @@
  * Rooms are deliberately left out: this page is public, and the passive house
  * features are all in the shell. Do not add interior walls.
  *
- * house-model-loader.js imports this file when the section nears the viewport.
+ * The view follows the Key Features entry being read. house-model-loader.js
+ * imports this file when that section nears the viewport.
  */
 // three.bundle.js is three.js 0.188.0 cut down to the exports used here. To use
 // another THREE class, add it to the bundle too.
@@ -66,16 +67,11 @@ const OPENINGS = {
   ]
 };
 
-const VIEWS = [
-  {
-    id: 'house', name: 'The whole house',
-    text: 'A simple box, two stories tall. Fewer corners mean less wall to insulate and fewer joints to seal. The long side faces south to collect winter sun.',
-    from: [92, 40, 84], at: [27, 7, 13]
-  },
-  {
-    id: 'walls', name: 'Double walls',
-    text: 'The north wall, peeled back in layers. Dense-packed cellulose fills both the outer I-joist cavity and the inner 2x8 wall, about 18 inches in all.',
-    from: [-8, 18, -38], at: [11.5, 9.5, 1],
+// One view for each data-view in the Key Features section of index.html.
+const VIEWS = {
+  house: { from: [92, 40, 84], at: [27, 7, 13] },
+  walls: {
+    from: [-8, 18, -38], at: [11.5, 9.5, 1], light: [-0.5, 0.85, -0.7],
     hide: ['peel', 'equipment'], show: ['framing'],
     labels: [
       ['Metal siding', [20, 15.5, 0]],
@@ -85,52 +81,53 @@ const VIEWS = [
       ['Drywall', [3.4, 2, 1.58]]
     ]
   },
-  {
-    id: 'air', name: 'Airtight layer',
-    text: 'One continuous layer wraps the walls, ceiling, and floor. Every joint, pipe, and window is sealed to it, so air only comes in where we want it to.',
+  insulation: {
+    from: [92, 27, 37], at: [35, 9.5, 11.5], section: true,
+    labels: [
+      ['Roof: 20" of cellulose', [CUT_X, 19.4, 9]],
+      ['Walls: 18" thick', [CUT_X, 13, 21.3]],
+      ['Slab: 10" of foam', [CUT_X, -0.8, 11]],
+      ['Foam around the foundation', [CUT_X, -2.4, 21.6]]
+    ]
+  },
+  air: {
     from: [92, 40, 82], at: [27, 7, 12],
     ghost: ['shell', 'window', 'canopy', 'solar', 'slab', 'foundation', 'floor'], show: ['air'],
     hide: ['equipment']
   },
-  {
-    id: 'roof', name: 'Roof and solar',
-    text: 'The house sliced open. The roof trusses hold 20 inches of cellulose, with more insulation board on top. The panels up here are joined by more on the garage roof.',
-    from: [80, 33, 29], at: [34, 14.5, 12], section: true,
-    labels: [
-      ['Solar panels', [32, 22, 18.4]],
-      ['Insulation board', [CUT_X, 20.55, 19]],
-      ['20" of cellulose', [CUT_X, 19.4, 9]]
-    ]
-  },
-  {
-    id: 'slab', name: 'Slab and foundation',
-    text: 'The concrete floor sits on 10 inches of foam. Foam also wraps the foundation walls and footings, so the house never touches cold ground.',
-    from: [70, 8, 32], at: [37, 0.8, 13.5], section: true,
-    labels: [
-      ['Concrete slab', [CUT_X, -0.17, 9]],
-      ['10" of foam', [CUT_X, -0.8, 14.5]],
-      ['Insulated foundation wall', [CUT_X, -2, 21.1]]
-    ]
-  },
-  {
-    id: 'vent', name: 'Fresh air',
-    text: 'Tubing buried in the side yard carries coolant that stays near ground temperature. It warms or cools incoming air, then the ERV recovers heat from the stale air going out. Duct routes are simplified.',
+  vent: {
     from: [66, 58, 112], at: [28, 0, 25], hide: ['equipment'],
     ghost: ['shell', 'window', 'canopy', 'solar', 'slab', 'foundation', 'floor', 'ground'], show: ['vent'],
     labels: [
-      ['300 feet of buried tubing', [30, -5.5, 43.8]],
-      ['Pre-temper coil', [20.2, 1.4, 3.5]],
+      ['Buried coolant loop', [30, -5.5, 43.8]],
+      [(t) => `Pre-temper coil, ${degrees(t.tempered)}`, [20.2, 1.4, 3.5]],
       ['ERV', [17.4, 5, 2.6]],
-      ['Fresh air', [42, 9.4, 9]]
+      [(t) => `Rooms, ${degrees(t.supply)}`, [42, 9.4, 9]]
     ]
   },
-  {
-    id: 'sun', name: 'Sun and shades',
-    text: 'Looking down at the first floor at noon, with the upper floor lifted away.',
-    from: [65, 54, -36], at: [25, 1, 12], lift: true, sun: true,
-    hide: ['equipment']
-  }
-];
+  window: {
+    from: [47, 9, 42], at: [30.2, 4.6, 21.2],
+    labels: [
+      ['Triple-pane glass', [32, 5, 21]],
+      ['Set deep in the wall', [26.5, 3.2, 21.6]]
+    ]
+  },
+  sun: { from: [65, 54, -36], at: [25, 1, 12], lift: true, sun: true, hide: ['equipment'] }
+};
+
+// Air temperatures through the ventilation system, in Fahrenheit. The ground
+// loop closes 65% of the gap to the earth; the ERV recovers 80% of the rest.
+const EARTH = 50;
+const INDOOR = 70;
+function airTemperatures(outdoor) {
+  const tempered = outdoor + (EARTH - outdoor) * 0.65;
+  return {
+    outdoor, tempered,
+    supply: tempered + (INDOOR - tempered) * 0.8,
+    exhaust: INDOOR + (tempered - INDOOR) * 0.8
+  };
+}
+function degrees(t) { return `${Math.round(t)}°F`.replace('-', '\u2212'); }
 
 const SUNS = {
   winter: { angle: 21.6, shades: 0, text: 'In late December the noon sun is only about 22° high. It shines deep into the room and warms it for free.' },
@@ -151,7 +148,6 @@ function canvasTexture(size, draw, repeatX, repeatY) {
 
 export function createHouseModel(root) {
   const stage = root.querySelector('.model-stage');
-  const list = root.querySelector('.model-views');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -162,7 +158,7 @@ export function createHouseModel(root) {
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label',
-    '3D model of the house. Drag, or use the arrow keys, to turn it. The buttons beside it describe each feature.');
+    '3D model of the house. Drag, or use the arrow keys, to turn it. The text beside it describes each feature.');
   stage.prepend(canvas);
 
   const scene = new THREE.Scene();
@@ -220,8 +216,12 @@ export function createHouseModel(root) {
     metal: mat({ color: '#e3e6e8' }),
     air: mat({ color: '#d8452e', side: THREE.DoubleSide }),
     coolant: mat({ color: '#1f8f9c' }),
-    fresh: mat({ color: '#2f73b8' }),
-    stale: mat({ color: '#a8643a' })
+    // Air, colored by temperature in setOutdoor()
+    outdoor: mat({}),
+    tempered: mat({}),
+    supply: mat({}),
+    stale: mat({}),
+    exhaust: mat({})
   };
   const ghosts = new Map();
   function ghostOf(material) {
@@ -508,9 +508,7 @@ export function createHouseModel(root) {
 
   // ---- Ventilation -----------------------------------------------------------------
   function pipe(points, radius, material) {
-    const path = new THREE.CurvePath();
     const v = points.map((p) => new THREE.Vector3(...p));
-    for (let i = 0; i < v.length - 1; i++) path.add(new THREE.LineCurve3(v[i], v[i + 1]));
     v.forEach((p, i) => {
       if (i < v.length - 1) {
         const span = new THREE.Vector3().subVectors(v[i + 1], p);
@@ -534,12 +532,12 @@ export function createHouseModel(root) {
   pipe(loop, 0.22, M.coolant);
   box(18.9, 20.6, 1, 3.6, 1.8, 3.5, M.coolant, 'vent');
   box(16.2, 18.6, 1, 5, 1.8, 3.5, M.metal, 'vent');
-  pipe([[21.4, 3, -0.6], [21.4, 3, 2.6], [20.6, 3, 2.6]], 0.3, M.fresh);
-  pipe([[18.9, 3, 2.6], [18.6, 3, 2.6]], 0.3, M.fresh);
-  pipe([[18.2, 5, 2.4], [18.2, 9.85, 2.4], [18.2, 9.85, -0.6]], 0.3, M.stale);
-  pipe([[17.4, 5, 2.9], [17.4, 9.4, 2.9], [17.4, 9.4, 9], [44, 9.4, 9]], 0.26, M.fresh);
-  pipe([[17.4, 9.4, 9], [8, 9.4, 9]], 0.26, M.fresh);
-  pipe([[16.6, 5, 2.9], [16.6, 9.0, 2.9], [16.6, 9.0, 15], [44, 9.0, 15]], 0.26, M.stale);
+  pipe([[21.4, 3, -0.6], [21.4, 3, 2.6], [20.6, 3, 2.6]], 0.42, M.outdoor);
+  pipe([[18.9, 3, 2.6], [18.6, 3, 2.6]], 0.42, M.tempered);
+  pipe([[18.2, 5, 2.4], [18.2, 9.85, 2.4], [18.2, 9.85, -0.6]], 0.42, M.exhaust);
+  pipe([[17.4, 5, 2.9], [17.4, 9.4, 2.9], [17.4, 9.4, 9], [44, 9.4, 9]], 0.4, M.supply);
+  pipe([[17.4, 9.4, 9], [8, 9.4, 9]], 0.4, M.supply);
+  pipe([[16.6, 5, 2.9], [16.6, 9.0, 2.9], [16.6, 9.0, 15], [44, 9.0, 15]], 0.4, M.stale);
 
   // ---- Light -----------------------------------------------------------------------
   const ambient = new THREE.HemisphereLight('#ffffff', '#b9b3a6', 2.1);
@@ -645,10 +643,12 @@ export function createHouseModel(root) {
   }
 
   // ---- Views ----------------------------------------------------------------------------
-  const sunControls = root.querySelector('.model-sun');
+  const seasonButtons = root.querySelectorAll('[data-season]');
   const shadeButton = root.querySelector('.model-shade');
-  let current = VIEWS[0];
+  const sunReadout = root.querySelector('.sun-readout');
+  const slider = root.querySelector('#outdoor');
   let season = 'winter';
+  let air;
 
   function setShades(down) {
     shadeGoal = down ? 1 : 0;
@@ -657,80 +657,110 @@ export function createHouseModel(root) {
   }
   function setSeason(name) {
     season = name;
-    sunControls.querySelectorAll('[data-season]').forEach((b) => {
-      b.setAttribute('aria-pressed', String(b.dataset.season === name));
-    });
+    seasonButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.season === name)));
     const a = SUNS[name].angle * Math.PI / 180;
     aimSun(0, Math.sin(a), Math.cos(a));
     setShades(SUNS[name].shades === 1);
-    sunControls.querySelector('p').textContent = SUNS[name].text;
+    sunReadout.textContent = SUNS[name].text;
+  }
+
+  const COLD = new THREE.Color('#1f63b8'), MILD = new THREE.Color('#7d9094'), HOT = new THREE.Color('#d0560f');
+  function setOutdoor(outdoor) {
+    air = airTemperatures(outdoor);
+    Object.entries({ ...air, stale: INDOOR }).forEach(([name, t]) => {
+      if (t < EARTH) M[name].color.lerpColors(COLD, MILD, (t + 20) / (EARTH + 20));
+      else M[name].color.lerpColors(MILD, HOT, (t - EARTH) / (95 - EARTH));
+    });
+    root.querySelector('.outdoor-value').textContent = degrees(outdoor);
+    let text;
+    if (outdoor < 45) {
+      text = `The coolant loop warms incoming air to ${degrees(air.tempered)}, then heat recovered from the outgoing air brings it to ${degrees(air.supply)}.`;
+    } else if (outdoor > 75) {
+      text = `The coolant loop cools incoming air to ${degrees(air.tempered)}, then the ERV brings it to ${degrees(air.supply)}, close to the indoor temperature.`;
+    } else {
+      text = `Little tempering is needed. Fresh air reaches the rooms at ${degrees(air.supply)}.`;
+    }
+    root.querySelector('.air-readout').textContent = text;
+    writeLabels();
+    invalidate();
+  }
+  function writeLabels() {
+    labels.forEach(({ el, text }) => {
+      el.firstChild.textContent = typeof text === 'function' ? text(air) : text;
+    });
   }
 
   const HIDDEN = ['framing', 'air', 'vent', 'capX', 'capY'];
-  function show(view, instant) {
-    current = view;
+  let current = null;
+  function show(name, instant) {
+    if (name === current) return;
+    current = name;
+    const view = VIEWS[name];
     clipX.constant = view.section ? CUT_X : OFF;
     clipY.constant = view.lift ? CUT_Y : OFF;
-    Object.keys(parts).forEach((name) => {
+    Object.keys(parts).forEach((part) => {
       // three.js only hides on a strict false, so keep this a real boolean.
-      const visible = Boolean(!(view.hide || []).includes(name) &&
-        (!HIDDEN.includes(name) || (view.show || []).includes(name) ||
-          (name === 'capX' && view.section) || (name === 'capY' && view.lift)));
-      const like = name === 'peel' ? 'shell' : name;
-      const ghost = (view.ghost || []).includes(like);
-      parts[name].forEach((m) => {
+      const visible = Boolean(!(view.hide || []).includes(part) &&
+        (!HIDDEN.includes(part) || (view.show || []).includes(part) ||
+          (part === 'capX' && view.section) || (part === 'capY' && view.lift)));
+      const ghost = (view.ghost || []).includes(part === 'peel' ? 'shell' : part);
+      const cap = part.startsWith('cap');
+      parts[part].forEach((m) => {
         m.visible = visible;
         m.material = ghost ? ghostOf(m.userData.solid) : m.userData.solid;
-        m.castShadow = !ghost && m.userData.solid !== M.glass && !name.startsWith('cap');
-        m.receiveShadow = m.castShadow || name.startsWith('cap');
+        m.castShadow = !ghost && m.userData.solid !== M.glass && !cap;
+        m.receiveShadow = m.castShadow || cap;
       });
     });
     ambient.intensity = view.sun ? 1.5 : 2.1;
     sun.intensity = view.sun ? 3.2 : 2.4;
-    if (view.sun) setSeason(season);
-    else {
-      // Light the side being looked at.
-      aimSun(view.id === 'walls' ? -0.5 : 0.6, 0.85, view.id === 'walls' ? -0.7 : 0.6);
+    if (view.sun) {
+      setSeason(season);
+    } else {
+      aimSun(...(view.light || [0.6, 0.85, 0.6]));
       setShades(false);
     }
-    list.querySelectorAll('button[data-view]').forEach((b) => {
-      const on = b.dataset.view === view.id;
-      b.setAttribute('aria-expanded', String(on));
-      b.nextElementSibling.hidden = !on;
-    });
     labelLayer.replaceChildren();
     labels = (view.labels || []).map(([text, at]) => {
       const el = document.createElement('span');
       el.className = 'model-label';
-      const inner2 = document.createElement('span');
-      inner2.textContent = text;
-      el.append(inner2);
+      el.append(document.createElement('span'));
       labelLayer.append(el);
-      return { el, at: new THREE.Vector3(...at) };
+      return { el, text, at: new THREE.Vector3(...at) };
     });
+    writeLabels();
     goTo(view, instant);
   }
 
-  VIEWS.forEach((view) => {
-    const li = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.view = view.id;
-    button.textContent = view.name;
-    button.addEventListener('click', () => show(view));
-    const detail = document.createElement('div');
-    detail.className = 'model-detail';
-    const p = document.createElement('p');
-    p.textContent = view.text;
-    detail.append(p);
-    if (view.sun) { detail.append(sunControls); sunControls.hidden = false; }
-    li.append(button, detail);
-    list.append(li);
+  seasonButtons.forEach((b) => b.addEventListener('click', () => {
+    show('sun');
+    setSeason(b.dataset.season);
+  }));
+  shadeButton.addEventListener('click', () => {
+    show('sun');
+    setShades(shadeGoal === 0);
   });
-  sunControls.querySelectorAll('[data-season]').forEach((b) => {
-    b.addEventListener('click', () => setSeason(b.dataset.season));
+  slider.addEventListener('input', () => {
+    show('vent');
+    setOutdoor(Number(slider.value));
   });
-  shadeButton.addEventListener('click', () => setShades(shadeGoal === 0));
+
+  // ---- Scrolling ---------------------------------------------------------------------------
+  // Show the last feature whose top has passed a line across the reading area.
+  const steps = [...root.querySelectorAll('.features [data-view]')];
+  function readingStep() {
+    const box = stage.getBoundingClientRect();
+    const stacked = box.width > root.clientWidth * 0.8;
+    const top = stacked ? Math.max(0, box.bottom) : 0;
+    const line = top + (innerHeight - top) * 0.5;
+    return steps.reduce((found, s) => (s.getBoundingClientRect().top <= line ? s : found), steps[0]);
+  }
+  let settle = 0;
+  addEventListener('scroll', () => {
+    clearTimeout(settle);
+    // Wait for a brief pause so a fast scroll does not swing through every view.
+    settle = setTimeout(() => show(readingStep().dataset.view), 90);
+  }, { passive: true });
 
   function nudge(dTheta, dPhi, zoom) {
     move = null;
@@ -765,5 +795,6 @@ export function createHouseModel(root) {
   resize();
   new ResizeObserver(resize).observe(stage);
   blinds.forEach((b) => { b.scale.y = 0.04; });
-  show(VIEWS[0], true);
+  setOutdoor(Number(slider.value));
+  show(readingStep().dataset.view, true);
 }
