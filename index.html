@@ -5,6 +5,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Our Passive House</title>
+  <meta name="theme-color" content="#c8dce8">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
   <meta name="description" content="Information about our certified passive house and its sustainable features">
 </head>
@@ -14,75 +17,187 @@
     <div class="container">
       <h1>Welcome to Our Passive House</h1>
       <p class="tagline">A modern, sustainable, and energy-efficient home</p>
+      <button type="button" class="shade-toggle" hidden>Lower the shades</button>
+    </div>
+    <div class="house-frame">
+      <svg class="house" viewBox="0 0 1440 520" role="img" aria-labelledby="house-title">
+        <title id="house-title">Illustration of the south side of our house: ribbed blue metal siding above cedar boards, a dark canopy, yellow door, and windows with exterior shades</title>
+        <defs>
+          <pattern id="ribs" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#28588a"/><rect width="2.5" height="8" fill="#1f4871"/></pattern>
+          <pattern id="boards" width="260" height="22" patternUnits="userSpaceOnUse"><rect width="260" height="22" fill="#cd8540"/><rect width="150" height="11" fill="#d6924e"/><rect x="90" y="11" width="130" height="11" fill="#c57c38"/><path d="M0 .5H260M0 11.5H260M150 0V11M90 11V22M220 11V22" stroke="#a9652a" stroke-width="1"/></pattern>
+          <pattern id="slats" width="8" height="7" patternUnits="userSpaceOnUse"><rect width="8" height="7" fill="#23282d"/><rect width="8" height="4.5" fill="#4a5259"/></pattern>
+          <pattern id="panels" width="70" height="12" patternUnits="userSpaceOnUse"><rect width="70" height="12" fill="#182b40"/><path d="M0 0V12M35 0V12" stroke="#5f7f9e" stroke-width="1.5"/></pattern>
+        </defs>
+        <g><path d="M20 440V290L95.0 215L170 290V440Z" fill="#b9ccd8"/><path d="M10 298L95.0 209L180 298L180 286L95.0 195L10 286Z" fill="#a3bac8"/><path d="M86.0 284h18v28h-18zM50 340h20v34h-20zM118 340h20v34h-20z" fill="#a3bac8"/></g><g><path d="M1265 440V300L1345.0 220L1425 300V440Z" fill="#b9ccd8"/><path d="M1255 308L1345.0 214L1435 308L1435 296L1345.0 200L1255 296Z" fill="#a3bac8"/><path d="M1336.0 294h18v28h-18zM1297 350h20v34h-20zM1369 350h20v34h-20z" fill="#a3bac8"/></g>
+        <rect y="438" width="1440" height="82" fill="#7b964c"/>
+        <path d="M370 110L382 97H1058L1070 110Z" fill="url(#panels)"/>
+        <rect x="330" y="112" width="780" height="164" fill="url(#ribs)"/><rect x="325" y="107" width="790" height="7" fill="#1b3c60"/>
+        <rect x="330" y="276" width="780" height="164" fill="url(#boards)"/>
+        <rect x="330" y="280" width="780" height="14" fill="#6b3d17" opacity=".35"/>
+        <path d="M178 280v162M1186 280v162" stroke="#2b3036" stroke-width="8"/>
+        <rect x="170" y="266" width="1024" height="15" fill="#2b3036"/>
+        <path d="M130 440H1200V447H130Z" fill="#c9ccca"/>
+        <rect x="397" y="325" width="50" height="115" fill="#F9AC25"/><rect x="405" y="333" width="34" height="100" fill="#a9c3d3"/><path d="M405 433V380L439 335V365Z" fill="#c9dbe5"/><circle cx="443" cy="386" r="2.2" fill="#2b3036"/>
+        <g><rect x="408" y="169" width="43" height="94" fill="#2b3036"/><rect x="412" y="173" width="35" height="86" fill="#a9c3d3"/><path d="M412 259V212L447 173V203Z" fill="#c9dbe5"/><rect class="blind" x="412" y="173" width="35" height="86" fill="url(#slats)"/></g><g><rect x="532" y="169" width="104" height="94" fill="#2b3036"/><rect x="536" y="173" width="96" height="86" fill="#a9c3d3"/><path d="M536 259V212L632 173V203Z" fill="#c9dbe5"/><rect class="blind" x="536" y="173" width="96" height="86" fill="url(#slats)"/></g><g><rect x="794" y="169" width="58" height="94" fill="#2b3036"/><rect x="798" y="173" width="50" height="86" fill="#a9c3d3"/><path d="M798 259V212L848 173V203Z" fill="#c9dbe5"/><rect class="blind" x="798" y="173" width="50" height="86" fill="url(#slats)"/></g><g><rect x="979" y="169" width="58" height="94" fill="#2b3036"/><rect x="983" y="173" width="50" height="86" fill="#a9c3d3"/><path d="M983 259V212L1033 173V203Z" fill="#c9dbe5"/><rect class="blind" x="983" y="173" width="50" height="86" fill="url(#slats)"/></g><g><rect x="532" y="321" width="104" height="64" fill="#2b3036"/><rect x="536" y="325" width="96" height="56" fill="#a9c3d3"/><path d="M536 381V350L632 325V345Z" fill="#c9dbe5"/><rect class="blind" x="536" y="325" width="96" height="56" fill="url(#slats)"/></g><g><rect x="733" y="321" width="120" height="94" fill="#2b3036"/><rect x="737" y="325" width="112" height="86" fill="#a9c3d3"/><path d="M737 411V364L849 325V355Z" fill="#c9dbe5"/><rect class="blind" x="737" y="325" width="112" height="86" fill="url(#slats)"/></g><g><rect x="917" y="321" width="120" height="94" fill="#2b3036"/><rect x="921" y="325" width="112" height="86" fill="#a9c3d3"/><path d="M921 411V364L1033 325V355Z" fill="#c9dbe5"/><rect class="blind" x="921" y="325" width="112" height="86" fill="url(#slats)"/></g>
+        <g fill="#8b9296"><path d="M1140 452q4-26 34-27 30 1 36 27z"/><path d="M262 454q3-19 24-20 24 2 28 20z"/></g>
+        <g><path d="M126 452L128.5 234H131.5L134 452Z" fill="#f2f1ec"/><path d="M127 429h4" stroke="#33383d" stroke-width="2"/><path d="M127 413h4" stroke="#33383d" stroke-width="2"/><path d="M127 390h4" stroke="#33383d" stroke-width="2"/><path d="M127 374h4" stroke="#33383d" stroke-width="2"/><ellipse cx="130" cy="222" rx="27" ry="34" fill="#8fa65a"/><ellipse cx="110" cy="268" rx="21" ry="26" fill="#7b964c"/><ellipse cx="152" cy="277" rx="22" ry="28" fill="#7b964c"/><ellipse cx="120" cy="314" rx="26" ry="32" fill="#8fa65a"/><ellipse cx="146" cy="337" rx="19" ry="24" fill="#6b8743"/></g><g><path d="M1080.6 454L1083.5 216H1086.5L1089.4 454Z" fill="#f2f1ec"/><path d="M1082 429h4" stroke="#33383d" stroke-width="2"/><path d="M1082 412h4" stroke="#33383d" stroke-width="2"/><path d="M1082 386h4" stroke="#33383d" stroke-width="2"/><path d="M1082 369h4" stroke="#33383d" stroke-width="2"/><ellipse cx="1085" cy="204" rx="30" ry="37" fill="#8fa65a"/><ellipse cx="1063" cy="254" rx="23" ry="29" fill="#7b964c"/><ellipse cx="1109" cy="264" rx="25" ry="31" fill="#7b964c"/><ellipse cx="1074" cy="304" rx="28" ry="35" fill="#8fa65a"/><ellipse cx="1103" cy="329" rx="21" ry="26" fill="#6b8743"/></g><g><path d="M1326.4 456L1328.5 276H1331.5L1333.6 456Z" fill="#f2f1ec"/><path d="M1327 437h4" stroke="#33383d" stroke-width="2"/><path d="M1327 424h4" stroke="#33383d" stroke-width="2"/><path d="M1327 405h4" stroke="#33383d" stroke-width="2"/><path d="M1327 391h4" stroke="#33383d" stroke-width="2"/><ellipse cx="1330" cy="266" rx="24" ry="31" fill="#8fa65a"/><ellipse cx="1312" cy="304" rx="19" ry="23" fill="#7b964c"/><ellipse cx="1350" cy="312" rx="20" ry="25" fill="#7b964c"/><ellipse cx="1321" cy="342" rx="23" ry="29" fill="#8fa65a"/><ellipse cx="1344" cy="361" rx="17" ry="22" fill="#6b8743"/></g>
+        <g><path d="M474 450Q472 428 464 414" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M466 424L464 408" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M476 450Q476 425 471 409" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M472 421L471 403" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M479 450Q478 422 477 404" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M477 417L477 398" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M482 450Q482 427 484 412" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M483 422L484 406" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M484 450Q485 424 490 407" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M488 419L490 401" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M487 450Q488 428 497 414" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M494 424L497 408" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/></g><g><path d="M506 450Q504 423 496 405" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M498 417L496 399" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M508 450Q508 419 503 398" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M504 413L503 392" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M511 450Q510 415 509 392" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M509 408L509 386" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M514 450Q514 421 516 402" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M515 415L516 396" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M516 450Q517 417 522 395" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M520 411L522 389" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M519 450Q520 423 529 405" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M526 417L529 399" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/></g><g><path d="M654 450Q652 427 644 411" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M646 422L644 405" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M656 450Q656 423 651 406" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M652 418L651 400" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M659 450Q658 420 657 400" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M657 414L657 394" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M662 450Q662 425 664 408" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M663 420L664 402" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M664 450Q665 422 670 403" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M668 416L670 397" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M667 450Q668 427 677 411" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M674 422L677 405" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/></g><g><path d="M686 450Q684 421 676 402" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M678 415L676 396" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M688 450Q688 417 683 395" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M684 410L683 389" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M691 450Q690 413 689 388" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M689 405L689 382" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M694 450Q694 419 696 398" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M695 413L696 392" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M696 450Q697 415 702 391" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M700 408L702 385" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M699 450Q700 421 709 402" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M706 415L709 396" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/></g><g><path d="M844 450Q842 426 834 409" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M836 421L834 403" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M846 450Q846 422 841 404" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M842 417L841 398" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M849 450Q848 419 847 398" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M847 413L847 392" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M852 450Q852 424 854 407" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M853 419L854 401" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M854 450Q855 421 860 401" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M858 415L860 395" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M857 450Q858 426 867 409" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M864 421L867 403" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/></g><g><path d="M1034 450Q1032 424 1024 406" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M1026 419L1024 400" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M1036 450Q1036 420 1031 400" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M1032 414L1031 394" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M1039 450Q1038 416 1037 394" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M1037 410L1037 388" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M1042 450Q1042 422 1044 403" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M1043 416L1044 397" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M1044 450Q1045 418 1050 397" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M1048 412L1050 391" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/><path d="M1047 450Q1048 424 1057 406" stroke="#8a8f4a" stroke-width="2" fill="none"/><path d="M1054 419L1057 400" stroke="#e0b568" stroke-width="5" stroke-linecap="round"/></g>
+        <circle cx="31" cy="458" r="2.5" fill="#fff"/><circle cx="128" cy="495" r="3.3" fill="#F9AC25"/><circle cx="225" cy="474" r="4.1" fill="#fff"/><circle cx="322" cy="511" r="2.5" fill="#d9c4e4"/><circle cx="419" cy="490" r="3.3" fill="#fff"/><circle cx="516" cy="469" r="4.1" fill="#F9AC25"/><circle cx="613" cy="506" r="2.5" fill="#fff"/><circle cx="710" cy="485" r="3.3" fill="#d9c4e4"/><circle cx="807" cy="464" r="4.1" fill="#fff"/><circle cx="904" cy="501" r="2.5" fill="#F9AC25"/><circle cx="1001" cy="480" r="3.3" fill="#fff"/><circle cx="1098" cy="459" r="4.1" fill="#d9c4e4"/><circle cx="1195" cy="496" r="2.5" fill="#fff"/><circle cx="1292" cy="475" r="3.3" fill="#F9AC25"/><circle cx="1389" cy="512" r="4.1" fill="#fff"/><circle cx="46" cy="491" r="2.5" fill="#d9c4e4"/><circle cx="143" cy="470" r="3.3" fill="#fff"/><circle cx="240" cy="507" r="4.1" fill="#F9AC25"/><circle cx="337" cy="486" r="2.5" fill="#fff"/><circle cx="434" cy="465" r="3.3" fill="#d9c4e4"/><circle cx="531" cy="502" r="4.1" fill="#fff"/><circle cx="628" cy="481" r="2.5" fill="#F9AC25"/><circle cx="725" cy="460" r="3.3" fill="#fff"/><circle cx="822" cy="497" r="4.1" fill="#d9c4e4"/><circle cx="919" cy="476" r="2.5" fill="#fff"/><circle cx="1016" cy="513" r="3.3" fill="#F9AC25"/><circle cx="1113" cy="492" r="4.1" fill="#fff"/><circle cx="1210" cy="471" r="2.5" fill="#d9c4e4"/><circle cx="1307" cy="508" r="3.3" fill="#fff"/><circle cx="1404" cy="487" r="4.1" fill="#F9AC25"/><circle cx="61" cy="466" r="2.5" fill="#fff"/><circle cx="158" cy="503" r="3.3" fill="#d9c4e4"/><circle cx="255" cy="482" r="4.1" fill="#fff"/><circle cx="352" cy="461" r="2.5" fill="#F9AC25"/><circle cx="449" cy="498" r="3.3" fill="#fff"/><circle cx="546" cy="477" r="4.1" fill="#d9c4e4"/><circle cx="643" cy="514" r="2.5" fill="#fff"/><circle cx="740" cy="493" r="3.3" fill="#F9AC25"/><circle cx="837" cy="472" r="4.1" fill="#fff"/><circle cx="934" cy="509" r="2.5" fill="#d9c4e4"/><circle cx="1031" cy="488" r="3.3" fill="#fff"/><circle cx="1128" cy="467" r="4.1" fill="#F9AC25"/><circle cx="1225" cy="504" r="2.5" fill="#fff"/><circle cx="1322" cy="483" r="3.3" fill="#d9c4e4"/><circle cx="1419" cy="462" r="4.1" fill="#fff"/><circle cx="76" cy="499" r="2.5" fill="#F9AC25"/><circle cx="173" cy="478" r="3.3" fill="#fff"/><circle cx="270" cy="515" r="4.1" fill="#d9c4e4"/><circle cx="367" cy="494" r="2.5" fill="#fff"/><circle cx="464" cy="473" r="3.3" fill="#F9AC25"/><circle cx="561" cy="510" r="4.1" fill="#fff"/><circle cx="658" cy="489" r="2.5" fill="#d9c4e4"/><circle cx="755" cy="468" r="3.3" fill="#fff"/><circle cx="852" cy="505" r="4.1" fill="#F9AC25"/><circle cx="949" cy="484" r="2.5" fill="#fff"/><circle cx="1046" cy="463" r="3.3" fill="#d9c4e4"/><circle cx="1143" cy="500" r="4.1" fill="#fff"/><circle cx="1240" cy="479" r="2.5" fill="#F9AC25"/><circle cx="1337" cy="458" r="3.3" fill="#fff"/><circle cx="1434" cy="495" r="4.1" fill="#d9c4e4"/><circle cx="91" cy="474" r="2.5" fill="#fff"/><circle cx="188" cy="511" r="3.3" fill="#F9AC25"/><circle cx="285" cy="490" r="4.1" fill="#fff"/><circle cx="382" cy="469" r="2.5" fill="#d9c4e4"/><circle cx="479" cy="506" r="3.3" fill="#fff"/><circle cx="576" cy="485" r="4.1" fill="#F9AC25"/><circle cx="673" cy="464" r="2.5" fill="#fff"/><circle cx="770" cy="501" r="3.3" fill="#d9c4e4"/><circle cx="867" cy="480" r="4.1" fill="#fff"/><circle cx="964" cy="459" r="2.5" fill="#F9AC25"/><circle cx="1061" cy="496" r="3.3" fill="#fff"/><circle cx="1158" cy="475" r="4.1" fill="#d9c4e4"/><circle cx="1255" cy="512" r="2.5" fill="#fff"/><circle cx="1352" cy="491" r="3.3" fill="#F9AC25"/><circle cx="9" cy="470" r="4.1" fill="#fff"/><circle cx="106" cy="507" r="2.5" fill="#d9c4e4"/><circle cx="203" cy="486" r="3.3" fill="#fff"/><circle cx="300" cy="465" r="4.1" fill="#F9AC25"/><circle cx="397" cy="502" r="2.5" fill="#fff"/><circle cx="494" cy="481" r="3.3" fill="#d9c4e4"/><circle cx="591" cy="460" r="4.1" fill="#fff"/><circle cx="688" cy="497" r="2.5" fill="#F9AC25"/><circle cx="785" cy="476" r="3.3" fill="#fff"/><circle cx="882" cy="513" r="4.1" fill="#d9c4e4"/><circle cx="979" cy="492" r="2.5" fill="#fff"/><circle cx="1076" cy="471" r="3.3" fill="#F9AC25"/><circle cx="1173" cy="508" r="4.1" fill="#fff"/><circle cx="1270" cy="487" r="2.5" fill="#d9c4e4"/><circle cx="1367" cy="466" r="3.3" fill="#fff"/><circle cx="24" cy="503" r="4.1" fill="#F9AC25"/>
+      </svg>
     </div>
   </header>
 
-  <main class="container">
+  <main>
     <section class="intro-section">
+      <div class="container">
+      <div class="intro-columns">
+        <div>
       <h2>Thanks For Stopping By!</h2>
       <p>We have lived in this location since 2018. After getting frustrated by the draftiness and cold floors of our home built in 1892 during the long, cold winters of 2020 and 2021, we started the project to build a new passive house here in 2022. Construction began in November 2023, and we moved into our new home in November 2024.</p>
-
+        </div>
+        <div>
       <h2>What is a Passive House?</h2>
       <p><a href="https://passivehouseminnesota.org/learn/passive-house/" target="_blank" rel="noopener noreferrer"><em>Passive House</em></a> is a rigorous, voluntary standard for energy efficiency in buildings, which reduces the building's energy and ecological footprint. It results in buildings that require little energy for space heating or cooling. Passive House is a step beyond the Energy Star or LEED certifications that you might have already heard about.</p>
+        </div>
+      </div>
 
       <p class="info-callout">Our home was designed and built to meet the extra strict Passive House Plus certification standard, meaning it produces (via rooftop solar) all the energy it uses over the course of a year.</p>
+      </div>
+    </section>
+
+    <section class="model-section" hidden>
+      <div class="container">
+      <h2>Explore the House</h2>
+      <p>This 3D model is built from the architect's drawings. Drag to turn it, and choose a feature to look inside.</p>
+      <div class="model">
+        <ul class="model-views"></ul>
+        <div class="model-stage">
+          <div class="model-labels" aria-hidden="true"></div>
+          <div class="model-zoom">
+            <button type="button" class="model-in" aria-label="Zoom in">+</button>
+            <button type="button" class="model-out" aria-label="Zoom out">&minus;</button>
+          </div>
+        </div>
+      </div>
+      <div class="model-sun" hidden>
+        <p></p>
+        <button type="button" data-season="winter" aria-pressed="true">Winter noon</button>
+        <button type="button" data-season="summer" aria-pressed="false">Summer noon</button>
+        <button type="button" class="model-shade">Lower the shades</button>
+      </div>
+      </div>
     </section>
 
     <section class="features-section">
+      <div class="container">
       <h2>Key Features of Our Passive House</h2>
 
-      <h3>Double-Wall Construction</h3>
-      <p>The house features double-wall construction that reduces thermal bridging and creates space for additional insulation, enhancing the thermal envelope of the building. Exterior walls are built using 2x8 timber, followed by an air and moisture barrier, followed by a 10" cavity built from I-joists. Finally, the outer cladding is a durable, very low maintenance metal siding.</p>
+      <article class="entry">
+        <h3>Double-Wall Construction</h3>
+        <div class="entry-body">
+          <p>The house features double-wall construction that reduces thermal bridging and creates space for additional insulation, enhancing the thermal envelope of the building. Exterior walls are built using 2x8 timber, followed by an air and moisture barrier, followed by a 10" cavity built from I-joists. Finally, the outer cladding is a durable, very low maintenance metal siding.</p>
+        </div>
+      </article>
 
-      <h3>Extra Thick Insulation</h3>
-      <p>Our walls are 18 inches thick and have dense-pack cellulose insulation blown into them, giving an insulation value of approximately R-60. This is significantly more insulation than conventional homes, which typically have R-17. This extra insulation dramatically reduces heat transfer and maintains comfortable temperatures year-round with minimal energy input.</p>
+      <article class="entry">
+        <h3>Extra Thick Insulation</h3>
+        <div class="entry-body">
+          <p>Our walls are 18 inches thick and have dense-pack cellulose insulation blown into them, giving an insulation value of approximately R-60. This is significantly more insulation than conventional homes, which typically have R-17. This extra insulation dramatically reduces heat transfer and maintains comfortable temperatures year-round with minimal energy input.</p>
 
-      <p>While there is no attic, we do have room for 20 inches of dense-packed cellulose insulation below the roof, giving us roughly R-70 of insulation at the top. Similarly, the foundation walls are made using 6 inch insulated concrete forms (ICF) with an additional 6 inches of foam wrapping that. Our concrete slab has more than 10 inches of foam beneath it, too.</p>
+          <p>While there is no attic, we do have room for 20 inches of dense-packed cellulose insulation below the roof, giving us roughly R-87 of insulation at the top. Similarly, the foundation walls are made using 6 inch insulated concrete forms (ICF) with an additional 6 inches of foam wrapping that. Our concrete slab has more than 10 inches of foam beneath it, too.</p>
+        </div>
+        <figure class="wall-figure">
+          <svg viewBox="20 0 580 364" role="img" aria-labelledby="wall-title">
+            <title id="wall-title">Slice through our 18 inch, R-60 wall next to a typical R-17 wall drawn at the same scale</title>
+            <text x="20" y="24" class="lead">Our wall, R-60</text>
+            <rect x="20" y="40" width="10" height="200" fill="#28588a"/>
+            <rect x="30" y="40" width="120" height="200" fill="#e9dcc4"/><path d="M35 49q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 66q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 83q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 100q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 117q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 134q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 151q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 168q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 185q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 202q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0M35 219q13.8 -9 27.5 0t27.5 0t27.5 0t27.5 0" fill="none" stroke="#c3ad86" stroke-width="1.6"/>
+            <rect x="150" y="40" width="5" height="200" fill="#5f8a3c"/>
+            <rect x="155" y="40" width="87" height="200" fill="#e9dcc4"/><path d="M160 49q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 66q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 83q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 100q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 117q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 134q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 151q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 168q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 185q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 202q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0M160 219q9.7 -9 19.2 0t19.2 0t19.2 0t19.2 0" fill="none" stroke="#c3ad86" stroke-width="1.6"/>
+            <rect x="242" y="40" width="6" height="200" fill="#8b9296"/>
+            <g class="note"><path d="M25 240v108M90 240v80M152.500 240v52M200 240v24"/><text x="207" y="270">2x8 timber</text><text x="160" y="298">Air and moisture barrier</text><text x="97" y="326">10" I-joist cavity</text><text x="32" y="354">Metal siding</text></g>
+            <g transform="translate(-50)">
+            <text x="440" y="24" class="lead">Typical wall, R-17</text>
+            <rect x="440" y="40" width="7" height="200" fill="#8b9296"/><rect x="447" y="40" width="66" height="200" fill="#f0d3d3"/><path d="M452 49q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 66q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 83q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 100q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 117q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 134q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 151q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 168q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 185q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 202q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0M452 219q7.0 -9 14.0 0t14.0 0t14.0 0t14.0 0" fill="none" stroke="#d3a3a3" stroke-width="1.6"/><rect x="513" y="40" width="6" height="200" fill="#8b9296"/>
+            </g>
+          </svg>
+          <figcaption>Outdoors is on the left of each wall. Both are drawn at the same scale.</figcaption>
+        </figure>
+      </article>
 
-      <h3>Air Tightness</h3>
-      <p>The house has been meticulously sealed and tested to prevent air leakage, eliminating drafts and ensuring the ventilation system works efficiently to maintain excellent indoor air quality. Modern code-built homes are required to have an ACH50 (air changes per hour at 50 pascals) of less than 3.0. Our home was tested to 0.6 ACH50.</p>
+      <article class="entry">
+        <h3>Air Tightness</h3>
+        <div class="entry-body">
+          <p>The house has been meticulously sealed and tested to prevent air leakage, eliminating drafts and ensuring the ventilation system works efficiently to maintain excellent indoor air quality. Modern code-built homes are required to have an ACH50 (air changes per hour at 50 pascals) of less than 3.0. Our home was tested to 0.38 ACH50.</p>
+        </div>
+      </article>
 
-      <h3>Energy Recovery Ventilator (ERV)</h3>
-      <p>A very airtight home still needs to get fresh air from outside. To do this, our home uses an ERV to continuously exchange indoor and outdoor air while recovering heat (or cold) from the exhaust air. A ground-coupled coolant loop in the side yard pre-conditions incoming air, further reducing heating and cooling demands. This system also acts as our shower exhaust fan, automatically boosting to remove the extra moisture when we take a shower or cook a meal.</p>
+      <article class="entry">
+        <h3>Energy Recovery Ventilator (ERV)</h3>
+        <div class="entry-body">
+          <p>A very airtight home still needs to get fresh air from outside. To do this, our home uses an ERV to continuously exchange indoor and outdoor air while recovering heat (or cold) from the exhaust air. A ground-coupled coolant loop in the side yard pre-conditions incoming air, further reducing heating and cooling demands. This system also acts as our shower exhaust fan, automatically boosting to remove the extra moisture when we take a shower or cook a meal.</p>
+        </div>
+      </article>
 
-      <h3>High-Performance Windows</h3>
-      <p>Our large, south-facing triple-glazed windows are designed to maximize solar heat gain in winter while external shades prevent overheating in summer, providing natural light and passive solar heating. The windows are built using special components that reduce thermal bridging between the inside conditioned space and outside. Our high performance windows have triple gaskets that seal on all four sides but can still open using a tilt and turn mechanism, allowing us to get a great breeze when its nice outside.</p>
+      <article class="entry">
+        <h3>High-Performance Windows</h3>
+        <div class="entry-body">
+          <p>Our large, south-facing triple-glazed windows are designed to maximize solar heat gain in winter while external shades prevent overheating in summer, providing natural light and passive solar heating. The windows are built using special components that reduce thermal bridging between the inside conditioned space and outside. Our high performance windows have triple gaskets that seal on all four sides but can still open using a tilt and turn mechanism, allowing us to get a great breeze when its nice outside.</p>
+        </div>
+      </article>
 
-      <h3>Automated Exterior Shades</h3>
-      <p>Our home features exterior shades that work with the Loxone smart home system to automatically regulate indoor temperature. When room temperature reaches 72°F, the system closes the shades to prevent overheating. Throughout the day, the shades automatically adjust to block direct sunlight while still allowing natural light to enter, maintaining comfort without sacrificing daylight.</p>
+      <article class="entry">
+        <h3>Automated Exterior Shades</h3>
+        <div class="entry-body">
+          <p>Our home features exterior shades that work with the Loxone smart home system to automatically regulate indoor temperature. When room temperature reaches 72°F, the system closes the shades to prevent overheating. Throughout the day, the shades automatically adjust to block direct sunlight while still allowing natural light to enter, maintaining comfort without sacrificing daylight.</p>
+        </div>
+      </article>
+      </div>
     </section>
 
     <section class="systems-section">
+      <div class="container">
       <h2>Sustainable Systems</h2>
 
-      <h3>All-Electric Home</h3>
-      <p>Our home uses no fossil fuels, relying instead on clean electricity. This makes it more environmentally friendly and future-proof as the grid gets greener.</p>
+      <article class="entry">
+        <h3>All-Electric Home</h3>
+        <div class="entry-body">
+          <p>Our home uses no fossil fuels, relying instead on clean electricity. This makes it more environmentally friendly and future-proof as the grid gets greener.</p>
+        </div>
+      </article>
 
-      <h3>Air Source Heat Pump</h3>
-      <p>Space heating is provided by a highly efficient air source heat pump that extracts heat from the outside air, even in cold temperatures, using much less energy than conventional heating systems.</p>
+      <article class="entry">
+        <h3>Air Source Heat Pump</h3>
+        <div class="entry-body">
+          <p>Space heating is provided by a highly efficient air source heat pump that extracts heat from the outside air, even in cold temperatures, using much less energy than conventional heating systems.</p>
+        </div>
+      </article>
 
-      <h3>Heat Pump Water Heater</h3>
-      <p>Domestic hot water is produced by a heat pump water heater, which is up to three times more efficient than traditional electric water heaters. On hot days, the hot water heater will turn on to help cool the inside of the house and act as a thermal battery, storing heat for use later on.</p>
+      <article class="entry">
+        <h3>Heat Pump Water Heater</h3>
+        <div class="entry-body">
+          <p>Domestic hot water is produced by a heat pump water heater, which is up to three times more efficient than traditional electric water heaters. On hot days, the hot water heater will turn on to help cool the inside of the house and act as a thermal battery, storing heat for use later on.</p>
+        </div>
+      </article>
 
-      <h3>Induction Cooktop</h3>
-      <p>Our kitchen features a high-efficiency induction cooktop that provides precise temperature control while using significantly less energy than gas or traditional electric ranges. Induction cooking is also safer, with no open flames or hot elements.</p>
+      <article class="entry">
+        <h3>Induction Cooktop</h3>
+        <div class="entry-body">
+          <p>Our kitchen features a high-efficiency induction cooktop that provides precise temperature control while using significantly less energy than gas or traditional electric ranges. Induction cooking is also safer, with no open flames or hot elements.</p>
+        </div>
+      </article>
 
-      <h3>Rooftop Solar PV System</h3>
-      <p>The photovoltaic array on our roof generates 8 kilowatts of clean electricity to power our home. This solar system significantly reduces our carbon footprint and is designed to offset our energy consumption throughout the year, making the house a "net-zero" building.</p>
-    </section>
-
-    <section class="landscaping-section">
-      <h2>Eco-Friendly Landscaping</h2>
-      <p>Our approach to landscaping extends the sustainable principles of our home to the surrounding property.</p>
-
-      <h3>Bee-Friendly Lawn</h3>
-      <p>Instead of a traditional grass lawn, we've planted a diverse mix of low-growing flowering plants that provide essential habitat and food for pollinators, especially bees. This helps support local biodiversity while creating a beautiful, colorful landscape.</p>
-
-      <h3>No-Mow Landscaping</h3>
-      <p>Our low-maintenance landscaping design eliminates the need for regular mowing, reducing noise pollution and carbon emissions from gas-powered equipment. Native plants and ground covers are used throughout, requiring minimal water and care once established.</p>
+      <article class="entry">
+        <h3>Rooftop Solar PV System</h3>
+        <div class="entry-body">
+          <p>The photovoltaic array on our house roof can generate about 10.5 kilowatts of clean electricity to power our home, and newer panels on the garage roof roughly double that. This solar system significantly reduces our carbon footprint and is designed to offset our energy consumption throughout the year, making the house a "net-zero" building.</p>
+        </div>
+      </article>
+      </div>
     </section>
 
     <section class="benefits-section">
+      <div class="container">
       <h2>Benefits of Our Passive House</h2>
       <ul>
         <li>Up to 90% reduced energy consumption compared to conventional buildings</li>
@@ -92,44 +207,103 @@
         <li>Resilience during power outages - the house maintains comfortable temperatures much longer</li>
         <li>Reduced carbon footprint and environmental impact</li>
       </ul>
+      </div>
+    </section>
+
+    <section class="landscaping-section">
+      <div class="container">
+      <h2>Eco-Friendly Landscaping</h2>
+      <p>Our approach to landscaping extends the sustainable principles of our home to the surrounding property.</p>
+
+      <article class="entry">
+        <h3>Bee-Friendly Lawn</h3>
+        <div class="entry-body">
+          <p>Instead of a traditional grass lawn, we've planted a diverse mix of low-growing flowering plants that provide essential habitat and food for pollinators, especially bees. This helps support local biodiversity while creating a beautiful, colorful landscape.</p>
+        </div>
+      </article>
+
+      <article class="entry">
+        <h3>No-Mow Landscaping</h3>
+        <div class="entry-body">
+          <p>Our low-maintenance landscaping design eliminates the need for regular mowing, reducing noise pollution and carbon emissions from gas-powered equipment. Native plants and ground covers are used throughout, requiring minimal water and care once established.</p>
+        </div>
+      </article>
+      </div>
     </section>
 
     <section class="faq-section">
+      <div class="container">
       <h2>Frequently Asked Questions</h2>
 
-      <h3>Is this a business or a home?</h3>
-      <p>This is our family home! While it may look different from the traditional houses in the neighborhood (built in the very early 1900s), it's designed as a modern, energy-efficient single family home.</p>
+      <article class="entry">
+        <h3>Is this a business or a home?</h3>
+        <div class="entry-body">
+          <p>This is our family home! While it may look different from the traditional houses in the neighborhood (built in the very early 1900s), it's designed as a modern, energy-efficient single family home.</p>
+        </div>
+      </article>
 
-      <h3>Why does it look so different from other houses nearby?</h3>
-      <p>The unique appearance comes from its passive house design, which prioritizes energy efficiency. It's dramatically easier to build all the extra insulation and maintain the air-tight envelope when the house is a boxy shape. The design also allows for large windows to maximize natural light and passive solar heating, which is not common in traditional homes.</p>
+      <article class="entry">
+        <h3>Why does it look so different from other houses nearby?</h3>
+        <div class="entry-body">
+          <p>The unique appearance comes from its passive house design, which prioritizes energy efficiency. It's dramatically easier to build all the extra insulation and maintain the air-tight envelope when the house is a boxy shape. The design also allows for large windows to maximize natural light and passive solar heating, which is not common in traditional homes.</p>
+        </div>
+      </article>
 
-      <h3>What's it like to live in a passive house?</h3>
-      <p>Living here means enjoying consistent comfortable temperatures year-round without drafts or cold spots, extremely quiet interiors (minimal outside noise), excellent air quality, and very low energy bills. The house maintains comfortable temperatures even during power outages or extreme weather events.</p>
+      <article class="entry">
+        <h3>What's it like to live in a passive house?</h3>
+        <div class="entry-body">
+          <p>Living here means enjoying consistent comfortable temperatures year-round without drafts or cold spots, extremely quiet interiors (minimal outside noise), excellent air quality, and very low energy bills. The house maintains comfortable temperatures even during power outages or extreme weather events.</p>
+        </div>
+      </article>
 
-      <h3>Is this type of house more expensive to build?</h3>
-      <p>Yes, passive houses typically cost more upfront than conventional construction (usually 5-10% more), but the long-term energy savings and improved comfort make it worthwhile.</p>
+      <article class="entry">
+        <h3>Is this type of house more expensive to build?</h3>
+        <div class="entry-body">
+          <p>Yes, passive houses typically cost more upfront than conventional construction (usually 5-10% more), but the long-term energy savings and improved comfort make it worthwhile.</p>
+        </div>
+      </article>
 
-      <h3>Can I visit or tour your home?</h3>
-      <p>We occasionally participate in passive house tours organized by local sustainability organizations. Follow <a href="https://passivehouseminnesota.org/" target="_blank" rel="noopener noreferrer">Passive House Minnesota</a> for announcements about upcoming open houses.</p>
+      <article class="entry">
+        <h3>Can I visit or tour your home?</h3>
+        <div class="entry-body">
+          <p>We occasionally participate in passive house tours organized by local sustainability organizations. Follow <a href="https://passivehouseminnesota.org/" target="_blank" rel="noopener noreferrer">Passive House Minnesota</a> for announcements about upcoming open houses.</p>
+        </div>
+      </article>
+      </div>
     </section>
 
     <section class="team-section">
+      <div class="container">
       <h2>Design & Construction Team</h2>
       <p>Our passive house was brought to life through the expertise and dedication of industry professionals who specialize in high-performance buildings.</p>
 
-      <h3>Architect: Tim Eian</h3>
-      <p>Tim Eian of TE Studio designed our passive house with careful attention to passive house principles, energy efficiency, and architectural beauty. His expertise in passive house design ensured our home would meet certification standards while providing excellent livability.</p>
-      <p><a href="https://www.testudio.com/" target="_blank" rel="noopener noreferrer">Visit TE Studio</a></p>
+      <article class="entry">
+        <h3>Architect: Tim Eian</h3>
+        <div class="entry-body">
+          <p>Tim Eian of TE Studio designed our passive house with careful attention to passive house principles, energy efficiency, and architectural beauty. His expertise in passive house design ensured our home would meet certification standards while providing excellent livability.</p>
+          <p><a href="https://www.testudio.com/" target="_blank" rel="noopener noreferrer">Visit TE Studio</a></p>
+        </div>
+      </article>
 
-      <h3>Builder: John Peterson</h3>
-      <p>John Peterson of JP's Remodeling executed the complex construction of our passive house with precision and craftsmanship. His team's attention to detail was critical for achieving the air-tightness and insulation levels necessary for passive house certification.</p>
+      <article class="entry">
+        <h3>Builder: John Peterson</h3>
+        <div class="entry-body">
+          <p>John Peterson of JP's Remodeling executed the complex construction of our passive house with precision and craftsmanship. His team's attention to detail was critical for achieving the air-tightness and insulation levels necessary for passive house certification.</p>
+        </div>
+      </article>
 
-      <h3>Landscaping: Northeast Landscape Office (NELO)</h3>
-      <p>The eco-friendly and low-maintenance landscaping, including the bee-friendly lawn, was designed and implemented by Northeast Landscape Office (NELO). Their thoughtful approach complements the sustainable design of the house.</p>
-      <p><a href="https://www.nelandscapeoffice.com/" target="_blank" rel="noopener noreferrer">Visit NELO</a></p>
+      <article class="entry">
+        <h3>Landscaping: Northeast Landscape Office (NELO)</h3>
+        <div class="entry-body">
+          <p>The eco-friendly and low-maintenance landscaping, including the bee-friendly lawn, was designed and implemented by Northeast Landscape Office (NELO). Their thoughtful approach complements the sustainable design of the house.</p>
+          <p><a href="https://www.nelandscapeoffice.com/" target="_blank" rel="noopener noreferrer">Visit NELO</a></p>
+        </div>
+      </article>
+      </div>
     </section>
 
     <section class="resources-section">
+      <div class="container">
       <h2>Learn More About Passive Houses</h2>
       <p>Interested in learning more about passive house standards and benefits? Explore these resources:</p>
 
@@ -149,6 +323,7 @@
           <p>View specific details and data about our home on the official international Passive House Database.</p>
         </li>
       </ul>
+      </div>
     </section>
   </main>
 
@@ -158,6 +333,8 @@
     </div>
   </footer>
 
+  <script src="js/hero.js"></script>
+  <script src="js/house-model-loader.js"></script>
   <script src="js/shade-interactive.js"></script>
   <script src="js/erv-interactive.js"></script>
 </body>

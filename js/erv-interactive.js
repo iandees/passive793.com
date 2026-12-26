@@ -2,14 +2,15 @@
   'use strict';
 
   // ---- Canvas dimensions ---------------------------------------------------
-  var W = 900, H = 500;
+  var W = 900, H = 480;
 
   // ---- Zone coordinates ----------------------------------------------------
   var GROUND_Y = 300;       // grade level / interior floor
   var CEIL_Y = 75;          // interior ceiling
 
   // Exterior sky zone (left side)
-  var EXTERIOR_R = 255;     // right edge of exterior sky
+  var EXTERIOR_R = 214;     // outer face of the house wall
+  var EXT_WALL_R = 234;     // inner face of the house wall
 
   // ERV box (sits on grade, between exterior and house)
   var ERV_L = 345;
@@ -37,12 +38,12 @@
   var AIR_Y = FRESH_PORT_Y;
 
   // Exhaust vent x (up-and-out through the exterior)
-  var EXH_VENT_X = 172;
+  var EXH_VENT_X = 148;
 
   // House interior
-  var WALL_L = 500;         // left edge of house wall
-  var WALL_R = 516;         // right edge of house wall (room starts here)
-  var ROOM_BACK_X = 882;
+  var WALL_L = 512;         // partition between the mechanical and living space
+  var WALL_R = 518;
+  var ROOM_BACK_X = 900;
 
   // Thermometer (in exterior sky zone)
   var THERM_X = 50;
@@ -57,28 +58,31 @@
 
   // ---- Palette -------------------------------------------------------------
   var C = {
-    skyTop: '#3a7bd5',
-    skyBottom: '#b8d4f0',
-    earth: '#5b3a1a',
-    earthDeep: '#3d2510',
-    grass: '#5b8c5a',
-    wall: '#214570',
-    room: '#dce2ea',
-    roomShadow: '#c7cfda',
-    text: '#465B77',
-    textLight: '#e8f1fb',
-    pipe: '#c9b79c',
-    ervBox: '#eef2f6',
-    ervBorder: '#214570',
-    coolant: '#2f8f9c',
+    sky: '#c8dce8',
+    earth: '#6d5040',
+    grass: '#7b964c',
+    wall: '#28588a',
+    wallRib: '#1f4871',
+    roof: '#1b3c60',
+    room: '#eef1f3',
+    floor: '#c57c38',
+    text: '#2b3036',
+    ervBox: '#ffffff',
+    ervBorder: '#2b3036',
+    coolant: '#1f7f8c',
     coolantLight: '#8fd0d6'
   };
 
   // ---- State ---------------------------------------------------------------
   var tOut = 10;            // dragged outdoor temperature (°F); start at cold winter
+  var readout = null;          // text line under the canvas
+  var compact = false;         // small screens get fewer, larger labels
   var dragging = null;
 
   // ---- Helpers -------------------------------------------------------------
+  function font(size, weight) {
+    return (weight || 500) + ' ' + size + 'px "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif';
+  }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
   function fmtTemp(t) { return Math.round(t) + '°F'; }
@@ -102,10 +106,10 @@
     var rgb;
     if (t <= T_GROUND) {
       var f = clamp((t - T_MIN) / (T_GROUND - T_MIN), 0, 1);
-      rgb = lerpRGB([70, 140, 220], [150, 190, 150], f);
+      rgb = lerpRGB([31, 95, 168], [98, 118, 122], f);
     } else {
       var f2 = clamp((t - T_GROUND) / (T_MAX - T_GROUND), 0, 1);
-      rgb = lerpRGB([150, 190, 150], [230, 140, 30], f2);
+      rgb = lerpRGB([98, 118, 122], [196, 88, 16], f2);
     }
     if (alpha !== undefined) {
       return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + alpha + ')';
@@ -155,49 +159,36 @@
 
   // ---- Scene drawing -------------------------------------------------------
   function drawSky(ctx) {
-    var g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    g.addColorStop(0, C.skyTop);
-    g.addColorStop(1, C.skyBottom);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, EXTERIOR_R, GROUND_Y);
-    // neutral mechanical-space background behind the ERV
-    ctx.fillStyle = '#f4f6f8';
-    ctx.fillRect(EXTERIOR_R, 0, WALL_L - EXTERIOR_R, GROUND_Y);
+    ctx.fillStyle = C.sky;
+    ctx.fillRect(0, 0, W, GROUND_Y);
   }
 
   function drawEarth(ctx) {
-    var g = ctx.createLinearGradient(0, GROUND_Y, 0, H);
-    g.addColorStop(0, C.earth);
-    g.addColorStop(1, C.earthDeep);
-    ctx.fillStyle = g;
+    ctx.fillStyle = C.earth;
     ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
-    // Grass strip at grade (exterior only)
     ctx.fillStyle = C.grass;
-    ctx.fillRect(0, GROUND_Y - 4, EXTERIOR_R, 4);
+    ctx.fillRect(0, GROUND_Y, EXTERIOR_R, 8);
   }
 
   function drawRoom(ctx) {
-    // House wall (between ERV zone and room)
-    ctx.fillStyle = C.wall;
-    ctx.fillRect(WALL_L, CEIL_Y, WALL_R - WALL_L, GROUND_Y - CEIL_Y);
-
-    // Room interior
     ctx.fillStyle = C.room;
-    ctx.fillRect(WALL_R, CEIL_Y, ROOM_BACK_X - WALL_R, GROUND_Y - CEIL_Y);
+    ctx.fillRect(EXT_WALL_R, CEIL_Y, W - EXT_WALL_R, GROUND_Y - CEIL_Y);
 
-    // Floor shadow strip
-    ctx.fillStyle = C.roomShadow;
-    ctx.fillRect(WALL_R, GROUND_Y - 10, ROOM_BACK_X - WALL_R, 10);
+    // Ribbed exterior wall
+    for (var x = EXTERIOR_R; x < EXT_WALL_R; x += 10) {
+      ctx.fillStyle = C.wall;
+      ctx.fillRect(x, CEIL_Y, 7, GROUND_Y + 8 - CEIL_Y);
+      ctx.fillStyle = C.wallRib;
+      ctx.fillRect(x + 7, CEIL_Y, 3, GROUND_Y + 8 - CEIL_Y);
+    }
 
-    // Back + ceiling lines
-    ctx.strokeStyle = C.roomShadow;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(ROOM_BACK_X, CEIL_Y);
-    ctx.lineTo(ROOM_BACK_X, GROUND_Y);
-    ctx.moveTo(WALL_R, CEIL_Y);
-    ctx.lineTo(ROOM_BACK_X, CEIL_Y);
-    ctx.stroke();
+    // Roof edge, partition, and floor
+    ctx.fillStyle = C.roof;
+    ctx.fillRect(EXTERIOR_R - 8, CEIL_Y - 14, W - EXTERIOR_R + 8, 14);
+    ctx.fillStyle = '#c3ccd2';
+    ctx.fillRect(WALL_L, CEIL_Y, WALL_R - WALL_L, GROUND_Y - CEIL_Y);
+    ctx.fillStyle = C.floor;
+    ctx.fillRect(EXT_WALL_R, GROUND_Y, W - EXT_WALL_R, 8);
   }
 
   // Fresh air stays above ground and is pre-tempered at a coil by a SEPARATE,
@@ -257,21 +248,22 @@
     ctx.stroke();
 
     // Buried-loop label
-    ctx.fillStyle = '#d8c4a8';
-    ctx.font = 'italic 12px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillText('closed coolant loop — earth ~' + T_GROUND + '°F', coolMid, CL_DEPTH_Y + 12);
+    ctx.fillStyle = '#fff';
+    ctx.font = font(compact ? 28 : 16);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Closed coolant loop', CL_RET_X + 26, 384);
+    ctx.fillText('Earth stays near ' + T_GROUND + '°F', CL_RET_X + 26, compact ? 418 : 406);
 
     // --- Fresh outdoor air: intake -> through the coil -> ERV ----------------
     // Intake (tOut) from the exterior into the coil
-    polyline(ctx, [[THERM_X + 40, AIR_Y], [COIL_L, AIR_Y]], tempToColor(temps.tOut), 4);
-    arrowHead(ctx, COIL_L, AIR_Y, 'R', tempToColor(temps.tOut), 6);
+    polyline(ctx, [[THERM_X + 40, AIR_Y], [COIL_L, AIR_Y]], tempToColor(temps.tOut), 9);
+    arrowHead(ctx, COIL_L, AIR_Y, 'R', tempToColor(temps.tOut), 11);
     ctx.fillStyle = C.text;
-    ctx.font = '12px Georgia, serif';
+    ctx.font = font(15);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
-    ctx.fillText('outdoor intake', THERM_X + 44, AIR_Y - 8);
+    if (!compact) ctx.fillText('Fresh air in', THERM_X + 52, AIR_Y - 10);
 
     // Coil box
     ctx.fillStyle = '#f4f7f9';
@@ -310,18 +302,18 @@
     // Air arrow straight through the coil
     polyline(ctx, [[COIL_L + 6, AIR_Y], [COIL_R - 6, AIR_Y]],
       tempToColor(lerp(temps.tOut, temps.tGl, 0.5)), 3);
-    arrowHead(ctx, COIL_R - 6, AIR_Y, 'R', tempToColor(temps.tGl), 6);
+    arrowHead(ctx, COIL_R - 6, AIR_Y, 'R', tempToColor(temps.tGl), 11);
 
     // Coil label
     ctx.fillStyle = C.coolant;
-    ctx.font = 'bold 10px Georgia, serif';
-    ctx.textAlign = 'center';
+    ctx.font = font(14, 600);
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
-    ctx.fillText('pre-temper coil', (COIL_L + COIL_R) / 2, COIL_T - 4);
+    if (!compact) ctx.fillText('Pre-temper coil', EXT_WALL_R + 6, COIL_T - 6);
 
     // Conditioned air (tGl) from the coil into the ERV fresh port
-    polyline(ctx, [[COIL_R, AIR_Y], [ERV_L, FRESH_PORT_Y]], tempToColor(temps.tGl), 4);
-    arrowHead(ctx, ERV_L, FRESH_PORT_Y, 'R', tempToColor(temps.tGl), 6);
+    polyline(ctx, [[COIL_R, AIR_Y], [ERV_L, FRESH_PORT_Y]], tempToColor(temps.tGl), 9);
+    arrowHead(ctx, ERV_L, FRESH_PORT_Y, 'R', tempToColor(temps.tGl), 11);
   }
 
   function drawERV(ctx, temps) {
@@ -336,10 +328,10 @@
 
     // ERV label
     ctx.fillStyle = C.wall;
-    ctx.font = 'bold 13px Georgia, serif';
+    ctx.font = font(compact ? 26 : 16, 600);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillText('ERV core', (ERV_L + ERV_R) / 2, ERV_T + 6);
+    ctx.fillText('ERV core', (ERV_L + ERV_R) / 2, ERV_T + (compact ? 0 : 6));
 
     // Core region
     var coreL = ERV_L + 14;
@@ -367,7 +359,7 @@
     ctx.fillRect(coreL, ERV_MID_Y, coreR - coreL, coreB - ERV_MID_Y);
 
     // Counterflow plate hatch (diagonal) to read as a heat-exchanger core
-    ctx.strokeStyle = 'rgba(33,69,112,0.14)';
+    ctx.strokeStyle = 'rgba(43,48,54,0.14)';
     ctx.lineWidth = 1;
     for (var dx = -(coreB - coreT); dx < coreR - coreL; dx += 12) {
       ctx.beginPath();
@@ -384,7 +376,7 @@
     var heatDown = T_INDOOR > temps.tGl; // winter: exhaust warmer -> heat sinks into fresh
     var hx0 = coreL + 22;
     for (var hx = hx0; hx < coreR - 14; hx += 34) {
-      ctx.strokeStyle = 'rgba(33,69,112,0.38)';
+      ctx.strokeStyle = 'rgba(43,48,54,0.38)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
@@ -393,13 +385,13 @@
       ctx.stroke();
       ctx.setLineDash([]);
       arrowHead(ctx, hx, heatDown ? ERV_MID_Y + 12 : ERV_MID_Y - 12,
-        heatDown ? 'D' : 'U', 'rgba(33,69,112,0.5)', 4);
+        heatDown ? 'D' : 'U', 'rgba(43,48,54,0.5)', 4);
     }
 
     ctx.restore();
 
     // Divider (streams never mix)
-    ctx.strokeStyle = 'rgba(33,69,112,0.85)';
+    ctx.strokeStyle = 'rgba(43,48,54,0.85)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(coreL, ERV_MID_Y);
@@ -419,51 +411,53 @@
     arrowHead(ctx, coreR - 12, frY, 'R', tempToColor(temps.tSupply), 7);
 
     // Stream labels
-    ctx.font = '10px Georgia, serif';
-    ctx.fillStyle = 'rgba(33,69,112,0.85)';
+    ctx.font = font(13);
+    ctx.fillStyle = 'rgba(43,48,54,0.85)';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
-    ctx.fillText('stale out', coreL + 14, exhY - 6);
+    if (!compact) ctx.fillText('Stale out', coreL + 14, exhY - 6);
     ctx.textBaseline = 'top';
-    ctx.fillText('fresh in', coreL + 8, frY + 6);
+    if (!compact) ctx.fillText('Fresh in', coreL + 8, frY + 6);
   }
 
   // Right side (house) + exhaust to exterior
   function drawHouseStreams(ctx, temps) {
+    // Small screens need more room for the larger thermometer label.
+    var ventX = compact ? 190 : EXH_VENT_X;
     // Fresh supply: ERV right -> room
     polyline(ctx, [
       [ERV_R, FRESH_PORT_Y],
       [ROOM_BACK_X - 24, FRESH_PORT_Y]
-    ], tempToColor(temps.tSupply), 4);
-    arrowHead(ctx, ROOM_BACK_X - 24, FRESH_PORT_Y, 'R', tempToColor(temps.tSupply), 6);
+    ], tempToColor(temps.tSupply), 9);
+    arrowHead(ctx, ROOM_BACK_X - 24, FRESH_PORT_Y, 'R', tempToColor(temps.tSupply), 11);
     ctx.fillStyle = C.text;
-    ctx.font = '12px Georgia, serif';
+    ctx.font = font(15);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
-    ctx.fillText('fresh supply', WALL_R + 10, FRESH_PORT_Y - 6);
+    if (!compact) ctx.fillText('Fresh air to rooms', WALL_R + 14, FRESH_PORT_Y - 12);
 
     // Stale return: room -> ERV right
     polyline(ctx, [
       [ROOM_BACK_X - 24, EXHST_PORT_Y],
       [ERV_R, EXHST_PORT_Y]
-    ], tempToColor(T_INDOOR), 4);
-    arrowHead(ctx, ERV_R, EXHST_PORT_Y, 'L', tempToColor(T_INDOOR), 6);
+    ], tempToColor(T_INDOOR), 9);
+    arrowHead(ctx, ERV_R, EXHST_PORT_Y, 'L', tempToColor(T_INDOOR), 11);
     ctx.fillStyle = C.text;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
-    ctx.fillText('stale return', ROOM_BACK_X - 28, EXHST_PORT_Y - 6);
+    if (!compact) ctx.fillText('Stale air from rooms', ROOM_BACK_X - 24, EXHST_PORT_Y - 12);
 
     // Exhaust out: ERV left port -> up and out to exterior sky
     polyline(ctx, [
       [ERV_L, EXHST_PORT_Y],
-      [EXH_VENT_X, EXHST_PORT_Y],
-      [EXH_VENT_X, EXHST_PORT_Y - 82]
-    ], tempToColor(temps.tExhOut), 4);
-    arrowHead(ctx, EXH_VENT_X, EXHST_PORT_Y - 82, 'U', tempToColor(temps.tExhOut), 6);
-    ctx.fillStyle = C.textLight;
+      [ventX, EXHST_PORT_Y],
+      [ventX, EXHST_PORT_Y - 82]
+    ], tempToColor(temps.tExhOut), 9);
+    arrowHead(ctx, ventX, EXHST_PORT_Y - 82, 'U', tempToColor(temps.tExhOut), 11);
+    ctx.fillStyle = C.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.fillText('stale exhaust out', EXH_VENT_X, EXHST_PORT_Y - 90);
+    if (!compact) ctx.fillText('Stale air out', ventX, EXHST_PORT_Y - 92);
   }
 
   function drawThermometer(ctx, temps) {
@@ -471,100 +465,78 @@
     var col = tempToColor(temps.tOut);
 
     // Tube track
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-    ctx.lineWidth = 1;
-    roundRect(ctx, THERM_X - 5, THERM_Y_TOP, 10, THERM_Y_BOT - THERM_Y_TOP, 5);
-    ctx.fill();
-    ctx.stroke();
-
-    // Mercury fill
-    ctx.fillStyle = col;
-    roundRect(ctx, THERM_X - 3, hy, 6, THERM_Y_BOT - hy, 3);
+    ctx.fillStyle = '#fff';
+    roundRect(ctx, THERM_X - 7, THERM_Y_TOP - 7, 14, THERM_Y_BOT - THERM_Y_TOP + 14, 7);
     ctx.fill();
 
-    // Handle knob
+    // Fill
     ctx.fillStyle = col;
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-    ctx.lineWidth = 1.5;
+    roundRect(ctx, THERM_X - 4, hy, 8, THERM_Y_BOT - hy + 4, 4);
+    ctx.fill();
+
+    // Handle. Yellow marks the things you can drag.
+    ctx.fillStyle = '#F9AC25';
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(THERM_X, hy, 10, 0, Math.PI * 2);
+    ctx.arc(THERM_X, hy, compact ? 19 : 14, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     // Temperature readout
-    ctx.fillStyle = C.textLight;
-    ctx.font = 'bold 15px Georgia, serif';
+    ctx.fillStyle = C.text;
+    ctx.font = font(compact ? 32 : 22, 600);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(fmtTemp(temps.tOut), THERM_X + 16, hy);
+    // Stay clear of the intake duct and its label at the cold end.
+    ctx.fillText(fmtTemp(temps.tOut), THERM_X + 24, Math.min(hy, compact ? 240 : 226));
 
-    // Endpoint labels (hidden when the handle would collide with them)
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.font = '11px Georgia, serif';
-    if (hy - THERM_Y_TOP > 22) {
-      ctx.textBaseline = 'top';
-      ctx.fillText('95°F', THERM_X + 16, THERM_Y_TOP);
-    }
-    if (THERM_Y_BOT - hy > 22) {
-      ctx.textBaseline = 'bottom';
-      ctx.fillText('-20°F', THERM_X + 16, THERM_Y_BOT);
-    }
-
-    // Drag hint
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.font = 'italic 12px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillText('drag ↕', THERM_X, THERM_Y_BOT + 10);
+    ctx.font = font(compact ? 28 : 15);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('Outdoors', THERM_X - 30, THERM_Y_TOP - 26);
   }
 
   function drawLabels(ctx, temps) {
-    function pill(cx, y, label, temp) {
-      var col = tempToColor(temp);
-      ctx.save();
-      ctx.font = 'bold 12px Georgia, serif';
+    function pill(cx, y, temp) {
+      var label = fmtTemp(temp);
+      var h = compact ? 38 : 26;
+      ctx.font = font(compact ? 28 : 16, 600);
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
-      var tw = ctx.measureText(label).width;
-      var pad = 6;
-      ctx.fillStyle = 'rgba(20,40,66,0.9)';
-      roundRect(ctx, cx - tw / 2 - pad, y - 10, tw + pad * 2, 20, 5);
+      var w = ctx.measureText(label).width + 14;
+      ctx.fillStyle = tempToColor(temp);
+      roundRect(ctx, cx - w / 2, y - h / 2, w, h, 4);
       ctx.fill();
-      ctx.fillStyle = col;
-      ctx.fillText(label, cx, y);
-      ctx.restore();
+      ctx.fillStyle = '#fff';
+      ctx.fillText(label, cx, y + 1);
     }
 
-    // After the pre-temper coil (between coil and ERV intake)
-    pill((COIL_R + ERV_L) / 2, AIR_Y - 20, fmtTemp(temps.tGl), temps.tGl);
-    // ERV supply to house
-    pill((ERV_R + WALL_R) / 2 + 30, FRESH_PORT_Y + 20, fmtTemp(temps.tSupply), temps.tSupply);
+    // Tempered air leaving the coil, then supply air entering the rooms.
+    pill(compact ? 290 : 287, compact ? 200 : 191, temps.tGl);
+    pill(compact ? 585 : 700, compact ? AIR_Y - 32 : AIR_Y - 22, temps.tSupply);
 
-    // Indoor label
     ctx.fillStyle = C.text;
-    ctx.font = '14px Georgia, serif';
+    ctx.font = font(compact ? 32 : 22, 600);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Indoor ' + fmtTemp(T_INDOOR), (WALL_R + ROOM_BACK_X) / 2, (CEIL_Y + GROUND_Y) / 2 - 20);
+    ctx.fillText('Indoors ' + fmtTemp(T_INDOOR), (WALL_R + ROOM_BACK_X) / 2, 112);
+  }
 
-    // Contextual callout
-    var msg;
+  function updateReadout(temps) {
+    var text;
+    var steps = 'from ' + fmtTemp(temps.tOut) + ' to ' + fmtTemp(temps.tGl);
     if (temps.tOut < 45) {
-      msg = 'Cold day: coolant loop pre-warms air ' + fmtTemp(temps.tOut) + ' → ' + fmtTemp(temps.tGl) +
-            ', then the ERV core recovers heat from the outgoing air → ' + fmtTemp(temps.tSupply);
+      text = 'Cold day: the coolant loop warms incoming air ' + steps +
+        ', then heat recovered from the outgoing air brings it to ' + fmtTemp(temps.tSupply) + '.';
     } else if (temps.tOut > 75) {
-      msg = 'Hot day: coolant loop pre-cools air ' + fmtTemp(temps.tOut) + ' → ' + fmtTemp(temps.tGl) +
-            ', then the ERV core recovers coolth from the outgoing air → ' + fmtTemp(temps.tSupply);
+      text = 'Hot day: the coolant loop cools incoming air ' + steps +
+        ', then the ERV brings it to ' + fmtTemp(temps.tSupply) + ', close to the indoor temperature.';
     } else {
-      msg = 'Mild day: little pre-tempering needed — fresh air arrives near indoor temperature (' +
-            fmtTemp(temps.tSupply) + ')';
+      text = 'Mild day: little tempering is needed. Fresh air reaches the rooms at ' +
+        fmtTemp(temps.tSupply) + '.';
     }
-    ctx.fillStyle = 'rgba(33,69,112,0.92)';
-    ctx.font = '12px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText(msg, W / 2, H - 8);
+    if (readout.textContent !== text) readout.textContent = text;
   }
 
   // ---- Render --------------------------------------------------------------
@@ -579,6 +551,7 @@
     drawHouseStreams(ctx, temps);
     drawThermometer(ctx, temps);
     drawLabels(ctx, temps);
+    updateReadout(temps);
   }
 
   // ---- Interaction ---------------------------------------------------------
@@ -629,15 +602,20 @@
       'through the earth pre-tempers the incoming fresh air at a coil (toward ~50°F), then the ' +
       'ERV core recovers additional heat (or coolth) from the counter-flowing stale air on its way out.';
 
+    readout = document.createElement('p');
+    readout.className = 'figure-readout';
+
     figure.appendChild(canvas);
+    figure.appendChild(readout);
     figure.appendChild(caption);
-    anchor.parentNode.insertBefore(figure, anchor.nextSibling);
+    anchor.parentNode.appendChild(figure);
 
     var ctx = canvas.getContext('2d');
 
     function resize() {
       var cssW = canvas.clientWidth || W;
       var dpr = window.devicePixelRatio || 1;
+      compact = cssW < 600;
       canvas.width = Math.round(cssW * dpr);
       canvas.height = Math.round(cssW * (H / W) * dpr);
       ctx.setTransform(dpr * (cssW / W), 0, 0, dpr * (cssW / W), 0, 0);
@@ -674,6 +652,10 @@
     window.addEventListener('resize', resize);
 
     resize();
+    // Canvas text does not repaint itself when the web font arrives.
+    if (document.fonts) {
+      document.fonts.load('600 16px "Familjen Grotesk"').then(function () { render(ctx); });
+    }
   }
 
   if (document.readyState === 'loading') {

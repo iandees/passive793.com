@@ -1,0 +1,769 @@
+/*
+ * Explorable 3D model of the house.
+ *
+ * Units are feet, scaled from the architect's elevations and sections:
+ *   x runs west to east (0 to 50.7), y is up from the first floor,
+ *   z runs north to south (0 to 22).
+ *
+ * Rooms are deliberately left out: this page is public, and the passive house
+ * features are all in the shell. Do not add interior walls.
+ *
+ * house-model-loader.js imports this file when the section nears the viewport.
+ */
+// three.bundle.js is three.js 0.188.0 cut down to the exports used here. To use
+// another THREE class, add it to the bundle too.
+import * as THREE from './vendor/three.bundle.js';
+
+const { OrbitControls } = THREE;
+
+const L = 50.7;          // length, west to east
+const D = 22;            // depth, north to south
+const GRADE = -0.5;
+const PARAPET = 21.3;
+const CEILING = 18.66;   // underside of the roof trusses
+const DECK = 20.33;
+const FLOOR2 = 10.23;
+const CUT_X = 37.3;      // cross-section position, clear of every window
+const CUT_Y = 8.4;       // height of the horizontal cut in the sun view
+const OFF = 1000;        // clipping plane constant that clips nothing
+
+// Wall layers as [outer depth, inner depth], measured inward from the siding.
+const LAYERS = {
+  siding: [0, 0.1],
+  ijoist: [0.1, 0.93],
+  sheath: [0.93, 0.98],
+  stud: [0.98, 1.58],
+  drywall: [1.58, 1.63]
+};
+
+// Openings: u is x on the north and south walls, z on the east and west walls.
+const OPENINGS = {
+  S: [
+    { u: 4.36, w: 3.27, y: 0.1, top: 7.24, door: true },
+    { u: 13.35, w: 6.25, y: 3.6, top: 7.24, split: true, shade: true },
+    { u: 26.4, w: 7.25, y: 1.6, top: 7.24, split: true, shade: true },
+    { u: 38.4, w: 7.25, y: 1.6, top: 7.24, shade: true },
+    { u: 5.35, w: 2.25, y: 11.5, top: 17.13, shade: true },
+    { u: 13.35, w: 6.25, y: 11.5, top: 17.13, split: true, shade: true },
+    { u: 30.4, w: 3.25, y: 11.5, top: 17.13, shade: true },
+    { u: 42.4, w: 3.25, y: 11.5, top: 17.13, shade: true }
+  ],
+  N: [
+    { u: 23.3, w: 2.3, y: 1.6, top: 7.24 },
+    { u: 23.3, w: 2.3, y: 11.5, top: 17.13 },
+    { u: 29.3, w: 7.3, y: 11.5, top: 17.13 },
+    { u: 45.3, w: 2.3, y: 11.5, top: 17.13 }
+  ],
+  E: [
+    { u: 6.35, w: 3.3, y: 0.1, top: 7.24, door: true },
+    { u: 13.35, w: 3.25, y: 11.5, top: 17.13, shade: true },
+    { u: 2.65, w: 4.85, y: 12.7, top: 17.13, shade: true }
+  ],
+  W: [
+    { u: 5.4, w: 3.3, y: 0.1, top: 7.24, door: true },
+    { u: 5.35, w: 2.3, y: 11.5, top: 17.13, shade: true },
+    { u: 10.4, w: 2.25, y: 11.5, top: 17.13, shade: true }
+  ]
+};
+
+const VIEWS = [
+  {
+    id: 'house', name: 'The whole house',
+    text: 'A simple box, two stories tall. Fewer corners mean less wall to insulate and fewer joints to seal. The long side faces south to collect winter sun.',
+    from: [92, 40, 84], at: [27, 7, 13]
+  },
+  {
+    id: 'walls', name: 'Double walls',
+    text: 'The north wall, peeled back in layers. Dense-packed cellulose fills both the outer I-joist cavity and the inner 2x8 wall, about 18 inches in all.',
+    from: [-8, 18, -38], at: [11.5, 9.5, 1],
+    hide: ['peel', 'equipment'], show: ['framing'],
+    labels: [
+      ['Metal siding', [20, 15.5, 0]],
+      ['10" cavity, full of cellulose', [15, 12.5, 0.1]],
+      ['Airtight sheathing', [11, 9, 0.93]],
+      ['2x8 wall, more cellulose', [7, 5.5, 0.98]],
+      ['Drywall', [3.4, 2, 1.58]]
+    ]
+  },
+  {
+    id: 'air', name: 'Airtight layer',
+    text: 'One continuous layer wraps the walls, ceiling, and floor. Every joint, pipe, and window is sealed to it, so air only comes in where we want it to.',
+    from: [92, 40, 82], at: [27, 7, 12],
+    ghost: ['shell', 'window', 'canopy', 'solar', 'slab', 'foundation', 'floor'], show: ['air'],
+    hide: ['equipment']
+  },
+  {
+    id: 'roof', name: 'Roof and solar',
+    text: 'The house sliced open. The roof trusses hold 20 inches of cellulose, with more insulation board on top. The panels up here are joined by more on the garage roof.',
+    from: [80, 33, 29], at: [34, 14.5, 12], section: true,
+    labels: [
+      ['Solar panels', [32, 22, 18.4]],
+      ['Insulation board', [CUT_X, 20.55, 19]],
+      ['20" of cellulose', [CUT_X, 19.4, 9]]
+    ]
+  },
+  {
+    id: 'slab', name: 'Slab and foundation',
+    text: 'The concrete floor sits on 10 inches of foam. Foam also wraps the foundation walls and footings, so the house never touches cold ground.',
+    from: [70, 8, 32], at: [37, 0.8, 13.5], section: true,
+    labels: [
+      ['Concrete slab', [CUT_X, -0.17, 9]],
+      ['10" of foam', [CUT_X, -0.8, 14.5]],
+      ['Insulated foundation wall', [CUT_X, -2, 21.1]]
+    ]
+  },
+  {
+    id: 'vent', name: 'Fresh air',
+    text: 'Tubing buried in the side yard carries coolant that stays near ground temperature. It warms or cools incoming air, then the ERV recovers heat from the stale air going out. Duct routes are simplified.',
+    from: [66, 58, 112], at: [28, 0, 25], hide: ['equipment'],
+    ghost: ['shell', 'window', 'canopy', 'solar', 'slab', 'foundation', 'floor', 'ground'], show: ['vent'],
+    labels: [
+      ['300 feet of buried tubing', [30, -5.5, 43.8]],
+      ['Pre-temper coil', [20.2, 1.4, 3.5]],
+      ['ERV', [17.4, 5, 2.6]],
+      ['Fresh air', [42, 9.4, 9]]
+    ]
+  },
+  {
+    id: 'sun', name: 'Sun and shades',
+    text: 'Looking down at the first floor at noon, with the upper floor lifted away.',
+    from: [65, 54, -36], at: [25, 1, 12], lift: true, sun: true,
+    hide: ['equipment']
+  }
+];
+
+const SUNS = {
+  winter: { angle: 21.6, shades: 0, text: 'In late December the noon sun is only about 22° high. It shines deep into the room and warms it for free.' },
+  summer: { angle: 68.5, shades: 1, text: 'In late June the noon sun is about 68° high. The shades lower to keep direct sun out before it reaches the glass.' }
+};
+
+function canvasTexture(size, draw, repeatX, repeatY) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeatX, repeatY);
+  t.anisotropy = 8;
+  return t;
+}
+
+export function createHouseModel(root) {
+  const stage = root.querySelector('.model-stage');
+  const list = root.querySelector('.model-views');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.localClippingEnabled = true;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const canvas = renderer.domElement;
+  canvas.tabIndex = 0;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label',
+    '3D model of the house. Drag, or use the arrow keys, to turn it. The buttons beside it describe each feature.');
+  stage.prepend(canvas);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 1, 400);
+
+  // ---- Materials -----------------------------------------------------------
+  const clipX = new THREE.Plane(new THREE.Vector3(-1, 0, 0), OFF);
+  const clipY = new THREE.Plane(new THREE.Vector3(0, -1, 0), OFF);
+  const planes = [clipX, clipY];
+
+  const ribs = canvasTexture(64, (g, s) => {
+    g.fillStyle = '#2f649a'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#23507d'; g.fillRect(0, 0, s * 0.3, s);
+  }, 1 / 0.6, 1);
+  const boards = canvasTexture(256, (g, s) => {
+    ['#d6924e', '#cd8540', '#dc9b59', '#c97f3b'].forEach((c, i) => {
+      g.fillStyle = c; g.fillRect(0, i * s / 4, s, s / 4);
+      g.fillStyle = '#a5652c'; g.fillRect(0, i * s / 4, s, 4);
+    });
+  }, 1 / 9, 1 / 1.9);
+  const fluff = canvasTexture(128, (g, s) => {
+    g.fillStyle = '#e6d8bd'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 420; i++) {
+      g.fillStyle = i % 2 ? '#cdb98f' : '#f3ead7';
+      g.fillRect((i * 53) % s, (i * 97 + (i * i) % 31) % s, 4, 2);
+    }
+  }, 0.5, 0.5);
+  const slats = canvasTexture(64, (g, s) => {
+    g.fillStyle = '#59636b'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#23282d'; g.fillRect(0, 0, s, s * 0.35);
+  }, 1, 1 / 0.28);
+
+  const mat = (options) => new THREE.MeshLambertMaterial({ clippingPlanes: planes, ...options });
+  const M = {
+    blue: mat({ map: ribs }),
+    trim: mat({ color: '#1f4871' }),
+    cedar: mat({ map: boards }),
+    cellulose: mat({ map: fluff }),
+    sheath: mat({ color: '#5f8a3c' }),
+    drywall: mat({ color: '#f2f3f2' }),
+    floor: mat({ color: '#d3a673' }),
+    timber: mat({ color: '#c08a4e' }),
+    charcoal: mat({ color: '#2b3036' }),
+    yellow: mat({ color: '#F9AC25' }),
+    glass: mat({ color: '#a9cbe0', transparent: true, opacity: 0.45, depthWrite: false }),
+    slats: mat({ map: slats, side: THREE.DoubleSide }),
+    concrete: mat({ color: '#b3b8ba' }),
+    foam: mat({ color: '#f4d58c' }),
+    membrane: mat({ color: '#d9dddf' }),
+    panel: mat({ color: '#16283d' }),
+    panelEdge: mat({ color: '#aebac4' }),
+    lawn: mat({ color: '#86a455' }),
+    earth: mat({ color: '#7d5d4a' }),
+    gravel: mat({ color: '#a59c90' }),
+    metal: mat({ color: '#e3e6e8' }),
+    air: mat({ color: '#d8452e', side: THREE.DoubleSide }),
+    coolant: mat({ color: '#1f8f9c' }),
+    fresh: mat({ color: '#2f73b8' }),
+    stale: mat({ color: '#a8643a' })
+  };
+  const ghosts = new Map();
+  function ghostOf(material) {
+    if (!ghosts.has(material)) {
+      const g = material.clone();
+      g.clippingPlanes = planes;
+      g.transparent = true;
+      g.opacity = 0.09;
+      g.depthWrite = false;
+      ghosts.set(material, g);
+    }
+    return ghosts.get(material);
+  }
+
+  // ---- Builders ------------------------------------------------------------
+  // Each mesh belongs to a part; views hide, ghost, or show parts by name.
+  const parts = {};
+  function add(mesh, part) {
+    mesh.castShadow = mesh.material !== M.glass;
+    mesh.receiveShadow = mesh.material !== M.glass;
+    mesh.userData.solid = mesh.material;
+    (parts[part] = parts[part] || []).push(mesh);
+    scene.add(mesh);
+    return mesh;
+  }
+
+  // Faces that close the cut in the sliced views.
+  function capX(z0, z1, y0, y1, material) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, y1 - y0), capMaterial(material));
+    m.rotation.y = Math.PI / 2;
+    m.position.set(CUT_X, (y0 + y1) / 2, (z0 + z1) / 2);
+    add(m, 'capX').castShadow = false;
+    return m;
+  }
+  function capY(x0, x1, z0, z1, material) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), capMaterial(material));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set((x0 + x1) / 2, CUT_Y, (z0 + z1) / 2);
+    add(m, 'capY').castShadow = false;
+  }
+  const capMaterials = new Map();
+  function capMaterial(material) {
+    if (!capMaterials.has(material)) {
+      const flat = material === M.blue ? '#23507d' : (material === M.cedar ? '#b87434' : null);
+      const m = flat ? new THREE.MeshLambertMaterial({ color: flat }) : material.clone();
+      m.clippingPlanes = null;
+      capMaterials.set(material, m);
+    }
+    return capMaterials.get(material);
+  }
+
+  function box(x0, x1, y0, y1, z0, z1, material, part) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), material);
+    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    if (x0 < CUT_X && x1 > CUT_X && part !== 'vent') capX(z0, z1, y0, y1, material);
+    return add(m, part);
+  }
+
+  // A slab of wall from depth d0 to d1, with openings cut out. `outline` is a
+  // list of [u, y] corners.
+  function wall(side, outline, d0, d1, material, part) {
+    const shape = new THREE.Shape(outline.map(([u, y]) => new THREE.Vector2(u, y)));
+    const us = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
+    const u0 = Math.min(...us), u1 = Math.max(...us), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    OPENINGS[side].forEach((o) => {
+      if (o.u > u0 && o.u + o.w < u1 && o.y > y0 && o.top < y1) {
+        shape.holes.push(new THREE.Path([[o.u, o.y], [o.u, o.top], [o.u + o.w, o.top], [o.u + o.w, o.y]]
+          .map(([u, y]) => new THREE.Vector2(u, y))));
+      }
+    });
+    const g = new THREE.ExtrudeGeometry(shape, { depth: d1 - d0, bevelEnabled: false });
+    const m = new THREE.Mesh(g, material);
+    if (side === 'S') m.position.z = D - d1;
+    if (side === 'N') m.position.z = d0;
+    // Turn the shape so that u runs along +z.
+    if (side === 'E' || side === 'W') {
+      m.rotation.y = -Math.PI / 2;
+      m.position.x = side === 'W' ? d1 : L - d0;
+    }
+    if (side === 'N' || side === 'S') {
+      const z0 = side === 'N' ? d0 : D - d1, z1 = z0 + d1 - d0;
+      if (u0 < CUT_X && u1 > CUT_X) capX(z0, z1, y0, y1, material);
+      if (y0 < CUT_Y && y1 > CUT_Y) capY(u0, u1, z0, z1, material);
+    } else if (y0 < CUT_Y && y1 > CUT_Y) {
+      const x0 = side === 'W' ? d0 : L - d1;
+      // The cladding outline is L-shaped, so take its width at the cut.
+      const at = outline.length === 4 ? [u0, u1] : [u0, 3.9];
+      capY(x0, x0 + d1 - d0, at[0], at[1], material);
+    }
+    return add(m, part);
+  }
+  const rect = (u0, u1, y0, y1) => [[u0, y0], [u1, y0], [u1, y1], [u0, y1]];
+
+  // ---- Walls ---------------------------------------------------------------
+  // The north wall is split so the west end can be peeled back layer by layer.
+  const PEEL = { siding: 17, ijoist: 13, sheath: 9, stud: 5 };
+  const heights = { ijoist: 21.2, sheath: CEILING, stud: CEILING, drywall: 18.4 };
+  const materials = { ijoist: M.cellulose, sheath: M.sheath, stud: M.cellulose, drywall: M.drywall };
+  function northWall(name, y1, material) {
+    const [d0, d1] = LAYERS[name];
+    const stop = PEEL[name];
+    if (!stop) { wall('N', rect(d0, L - d0, 0, y1), d0, d1, material, 'shell'); return; }
+    wall('N', rect(d0, 1.7, 0, y1), d0, d1, material, 'shell');
+    wall('N', rect(1.7, stop, 0, y1), d0, d1, material, 'peel');
+    wall('N', rect(stop, L - d0, 0, y1), d0, d1, material, 'shell');
+  }
+  Object.keys(materials).forEach((name) => {
+    const [d0, d1] = LAYERS[name];
+    const y1 = heights[name];
+    wall('S', rect(d0, L - d0, 0, y1), d0, d1, materials[name], 'shell');
+    wall('E', rect(d1, D - d1, 0, y1), d0, d1, materials[name], 'shell');
+    wall('W', rect(d1, D - d1, 0, y1), d0, d1, materials[name], 'shell');
+    northWall(name, y1, materials[name]);
+  });
+  const [s0, s1] = LAYERS.siding;
+  northWall('siding', PARAPET, M.blue);
+  wall('S', rect(0, L, 0, 9.6), s0, s1, M.cedar, 'shell');
+  wall('S', rect(0, L, 9.6, PARAPET), s0, s1, M.blue, 'shell');
+  ['E', 'W'].forEach((side) => {
+    wall(side, rect(3.9, D - s1, 0, 9.6), s0, s1, M.cedar, 'shell');
+    wall(side, [[s1, 0], [3.9, 0], [3.9, 9.6], [D - s1, 9.6], [D - s1, PARAPET], [s1, PARAPET]], s0, s1, M.blue, 'shell');
+  });
+  // Framing members seen in the peeled wall.
+  for (let x = 13.4; x < 17; x += 1.5) box(x, x + 0.16, 0, 18.6, 0.09, 0.2, M.timber, 'framing');
+  for (let x = 5.4; x < 9; x += 1.5) box(x, x + 0.13, 0, 18.6, 0.97, 1.1, M.timber, 'framing');
+
+  // ---- Windows, doors, and shades --------------------------------------------
+  const blinds = [];
+  Object.keys(OPENINGS).forEach((side) => {
+    OPENINGS[side].forEach((o) => {
+      // Place a box using wall coordinates: u along, d inward from the siding.
+      const put = (u0, u1, y0, y1, d0, d1, material) => {
+        if (side === 'S') return box(u0, u1, y0, y1, D - d1, D - d0, material, 'window');
+        if (side === 'N') return box(u0, u1, y0, y1, d0, d1, material, 'window');
+        if (side === 'W') return box(d0, d1, y0, y1, u0, u1, material, 'window');
+        return box(L - d1, L - d0, y0, y1, u0, u1, material, 'window');
+      };
+      const u1 = o.u + o.w, t = 0.07, f = 0.24;
+      const frame = o.door ? M.yellow : M.charcoal;
+      // Reveal lining, outside then inside
+      [[-0.04, 0.85, frame], [0.85, 1.64, M.drywall]].forEach(([d0, d1, m]) => {
+        put(o.u, o.u + t, o.y, o.top, d0, d1, m);
+        put(u1 - t, u1, o.y, o.top, d0, d1, m);
+        put(o.u + t, u1 - t, o.top - t, o.top, d0, d1, m);
+        put(o.u + t, u1 - t, o.y, o.y + t, d0, d1, m);
+      });
+      // Sash, set back in the wall
+      put(o.u + t, o.u + f, o.y + t, o.top - t, 0.85, 1.05, frame);
+      put(u1 - f, u1 - t, o.y + t, o.top - t, 0.85, 1.05, frame);
+      put(o.u + f, u1 - f, o.top - f, o.top - t, 0.85, 1.05, frame);
+      put(o.u + f, u1 - f, o.y + t, o.y + f, 0.85, 1.05, frame);
+      if (o.split) put(o.u + o.w / 2 - 0.12, o.u + o.w / 2 + 0.12, o.y + f, o.top - f, 0.85, 1.05, frame);
+      put(o.u + f, u1 - f, o.y + f, o.top - f, 0.93, 0.96, M.glass);
+      if (o.shade) {
+        const h = o.top - o.y - 2 * t;
+        const g = new THREE.PlaneGeometry(o.w - 2 * t, h);
+        const uv = g.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * h);
+        g.translate(0, -h / 2, 0);  // scale from the top edge
+        const m = new THREE.Mesh(g, M.slats);
+        const mid = o.u + o.w / 2, d = 0.4;
+        if (side === 'S') m.position.set(mid, o.top - t, D - d);
+        if (side === 'E') { m.position.set(L - d, o.top - t, mid); m.rotation.y = Math.PI / 2; }
+        if (side === 'W') { m.position.set(d, o.top - t, mid); m.rotation.y = Math.PI / 2; }
+        blinds.push(add(m, 'window'));
+      }
+    });
+  });
+
+  // ---- Floors, roof, and foundation ----------------------------------------------
+  const inner = LAYERS.drywall[1];
+  box(inner, L - inner, -0.33, -0.03, inner, D - inner, M.concrete, 'slab');
+  box(inner, L - inner, -0.03, 0, inner, D - inner, M.floor, 'slab');
+  box(inner, L - inner, -1.17, -0.33, inner, D - inner, M.foam, 'slab');
+  box(inner, L - inner, FLOOR2 - 0.1, FLOOR2, inner, D - inner, M.floor, 'floor');
+  box(inner, L - inner, 8.5, 8.56, inner, D - inner, M.drywall, 'floor');
+  box(inner, L - inner, CEILING - 0.35, CEILING - 0.3, inner, D - inner, M.drywall, 'floor');
+
+  const r0 = LAYERS.sheath[1];
+  box(r0, L - r0, CEILING, DECK, r0, D - r0, M.cellulose, 'shell');
+  box(r0, L - r0, DECK, 20.7, r0, D - r0, M.foam, 'shell');
+  box(r0, L - r0, 20.7, 20.76, r0, D - r0, M.membrane, 'shell');
+  // Roofing turned up the inside of the parapet, and metal coping on top
+  ring(0.93, r0, DECK, PARAPET, M.membrane, 'shell');
+  box(-0.06, L + 0.06, PARAPET, PARAPET + 0.12, -0.06, 1, M.trim, 'shell');
+  box(-0.06, L + 0.06, PARAPET, PARAPET + 0.12, D - 1, D + 0.06, M.trim, 'shell');
+  box(-0.06, 1, PARAPET, PARAPET + 0.12, 1, D - 1, M.trim, 'shell');
+  box(L - 1, L + 0.06, PARAPET, PARAPET + 0.12, 1, D - 1, M.trim, 'shell');
+
+  // A ring at depth d0 to d1 around the footprint
+  function ring(d0, d1, y0, y1, material, part) {
+    box(d0, L - d0, y0, y1, d0, d1, material, part);
+    box(d0, L - d0, y0, y1, D - d1, D - d0, material, part);
+    box(d0, d1, y0, y1, d1, D - d1, material, part);
+    box(L - d1, L - d0, y0, y1, d1, D - d1, material, part);
+  }
+  ring(0.05, 0.77, -2.83, 0, M.foam, 'foundation');
+  ring(0.77, 1.27, -2.83, 0, M.concrete, 'foundation');
+  ring(1.27, inner, -2.83, 0, M.foam, 'foundation');
+  ring(0.05, 0.4, -3.67, -2.83, M.foam, 'foundation');
+  ring(0.4, 2.05, -3.67, -2.83, M.concrete, 'foundation');
+  ring(2.05, 2.4, -3.67, -2.83, M.foam, 'foundation');
+  ring(0.05, 2.4, -4, -3.67, M.foam, 'foundation');
+
+  // Floor and roof trusses, drawn on the cross-section
+  function truss(y0, y1) {
+    const z0 = 1.7, z1 = D - 1.7, n = 10, step = (z1 - z0) / n;
+    capX(z0, z1, y0, y0 + 0.13, M.timber).position.x += 0.02;
+    capX(z0, z1, y1 - 0.13, y1, M.timber).position.x += 0.02;
+    for (let i = 0; i < n; i++) {
+      const h = y1 - y0 - 0.2, len = Math.hypot(step, h);
+      const m = capX(0, len, 0, 0.12, M.timber);
+      m.position.set(CUT_X + 0.02, (y0 + y1) / 2, z0 + (i + 0.5) * step);
+      m.rotation.set(0, Math.PI / 2, 0);
+      m.rotateZ((i % 2 ? 1 : -1) * Math.atan2(h, step));
+    }
+  }
+  truss(CEILING, DECK - 0.06);
+  truss(8.56, FLOOR2 - 0.1);
+
+  // ---- Canopy, solar, and equipment ------------------------------------------------
+  function canopy(x0, x1, z0, z1) {
+    box(x0, x1, 9.62, 10.3, z0, z1, M.charcoal, 'canopy');
+    box(x0 + 0.15, x1 - 0.15, 9.56, 9.62, z0 + 0.15, z1 - 0.15, M.cedar, 'canopy');
+  }
+  canopy(-10.4, 0, 3.9, D + 0.5);
+  canopy(L, L + 5.4, 3.9, D + 0.5);
+  box(0, L, 9.62, 10.3, D, D + 0.5, M.charcoal, 'canopy');
+  [-10.1, L + 5.1].forEach((x) => [4.2, 13.2, 22.2].forEach((z) => {
+    box(x - 0.15, x + 0.15, GRADE, 9.62, z - 0.15, z + 0.15, M.charcoal, 'canopy');
+  }));
+
+  [2.3, 7.1, 11.9, 16.7].forEach((z, row) => {
+    for (let i = 0; i < 8; i++) {
+      if (row === 0 && i === 4) continue;  // gap for the roof vents
+      const x = 6 + i * 5.12;
+      const tilt = new THREE.Group();
+      const size = [[5.02, 0.1, 3.4, M.panelEdge, 0], [4.8, 0.02, 3.18, M.panel, 0.06]];
+      size.forEach(([w, h, d, m, y]) => {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+        p.position.y = y;
+        tilt.add(p);
+        p.castShadow = p.receiveShadow = true;
+        p.userData.solid = m;
+        (parts.solar = parts.solar || []).push(p);
+      });
+      tilt.position.set(x + 2.56, 21.75, z + 1.7);
+      tilt.rotation.x = 10 * Math.PI / 180;
+      scene.add(tilt);
+    }
+  });
+
+  box(2.9, 5.7, 1.3, 4.2, -1.9, -0.9, M.metal, 'equipment');
+  [[3.3], [5.1]].forEach(([x]) => box(x, x + 0.2, GRADE, 1.3, -1.8, -1, M.charcoal, 'equipment'));
+  const fan = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.05, 32), M.charcoal);
+  fan.rotation.x = Math.PI / 2;
+  fan.position.set(4, 2.75, -1.92);
+  add(fan, 'equipment');
+  [11, 40].forEach((x) => box(x - 0.17, x + 0.17, GRADE, 20.8, -0.35, 0, M.trim, 'equipment'));
+
+  // ---- Ground ------------------------------------------------------------------
+  // Laid around the foundation so the slices show it in place.
+  const G = { x0: -14, x1: 60, z0: -7, z1: 50, y0: -8 };
+  const e = 0.05;
+  [[G.y0, GRADE - 0.15, M.earth], [GRADE - 0.15, GRADE, M.lawn]].forEach(([y0, y1, m]) => {
+    box(G.x0, G.x1, y0, y1, G.z0, e, m, 'ground');
+    box(G.x0, G.x1, y0, y1, D - e, G.z1, m, 'ground');
+    box(G.x0, e, y0, y1, e, D - e, m, 'ground');
+    box(L - e, G.x1, y0, y1, e, D - e, m, 'ground');
+  });
+  box(e, L - e, G.y0, -4, e, D - e, M.earth, 'ground');
+  box(2.4, L - 2.4, -4, -2.83, 2.4, D - 2.4, M.earth, 'ground');
+  box(inner, L - inner, -2.83, -1.17, inner, D - inner, M.gravel, 'ground');
+  box(-13.4, 0, GRADE, GRADE + 0.12, 4.9, D + 4.5, M.concrete, 'ground');
+  box(0, L + 4.5, GRADE, GRADE + 0.12, D, D + 4.5, M.concrete, 'ground');
+  box(L, L + 4.5, GRADE, GRADE + 0.12, 4.9, D, M.concrete, 'ground');
+
+  // ---- Airtight layer -------------------------------------------------------------
+  const [a0, a1] = LAYERS.sheath;
+  ['N', 'S'].forEach((s) => wall(s, rect(a0, L - a0, -0.33, CEILING), a0, a1, M.air, 'air'));
+  ['E', 'W'].forEach((s) => wall(s, rect(a1, D - a1, -0.33, CEILING), a0, a1, M.air, 'air'));
+  box(a0, L - a0, CEILING, CEILING + 0.05, a0, D - a0, M.air, 'air');
+  box(a0, L - a0, -0.38, -0.33, a0, D - a0, M.air, 'air');
+
+  // ---- Ventilation -----------------------------------------------------------------
+  function pipe(points, radius, material) {
+    const path = new THREE.CurvePath();
+    const v = points.map((p) => new THREE.Vector3(...p));
+    for (let i = 0; i < v.length - 1; i++) path.add(new THREE.LineCurve3(v[i], v[i + 1]));
+    v.forEach((p, i) => {
+      if (i < v.length - 1) {
+        const span = new THREE.Vector3().subVectors(v[i + 1], p);
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, span.length(), 12), material);
+        m.position.copy(p).addScaledVector(span, 0.5);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), span.normalize());
+        add(m, 'vent');
+      }
+      const joint = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 8), material);
+      joint.position.copy(p);
+      add(joint, 'vent');
+    });
+  }
+  const loop = [[19.3, 1, 2.6], [19.3, -5.5, 2.6], [19.3, -5.5, 35]];
+  for (let i = 0; i < 6; i++) {
+    const z = 35 + i * 2.2;
+    const [from, to] = i % 2 ? [53, 8] : [i ? 8 : 19.3, 53];
+    loop.push([from, -5.5, z], [to, -5.5, z]);
+  }
+  loop.push([6, -5.5, 46], [6, -5.5, 32.5], [20.2, -5.5, 32.5], [20.2, -5.5, 2.6], [20.2, 1, 2.6]);
+  pipe(loop, 0.22, M.coolant);
+  box(18.9, 20.6, 1, 3.6, 1.8, 3.5, M.coolant, 'vent');
+  box(16.2, 18.6, 1, 5, 1.8, 3.5, M.metal, 'vent');
+  pipe([[21.4, 3, -0.6], [21.4, 3, 2.6], [20.6, 3, 2.6]], 0.3, M.fresh);
+  pipe([[18.9, 3, 2.6], [18.6, 3, 2.6]], 0.3, M.fresh);
+  pipe([[18.2, 5, 2.4], [18.2, 9.85, 2.4], [18.2, 9.85, -0.6]], 0.3, M.stale);
+  pipe([[17.4, 5, 2.9], [17.4, 9.4, 2.9], [17.4, 9.4, 9], [44, 9.4, 9]], 0.26, M.fresh);
+  pipe([[17.4, 9.4, 9], [8, 9.4, 9]], 0.26, M.fresh);
+  pipe([[16.6, 5, 2.9], [16.6, 9.0, 2.9], [16.6, 9.0, 15], [44, 9.0, 15]], 0.26, M.stale);
+
+  // ---- Light -----------------------------------------------------------------------
+  const ambient = new THREE.HemisphereLight('#ffffff', '#b9b3a6', 2.1);
+  scene.add(ambient);
+  const sun = new THREE.DirectionalLight('#fff3df', 2.4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(4096, 4096);
+  Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 52, bottom: -52, near: 1, far: 260 });
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.03;
+  sun.target.position.set(24, 0, 18);
+  scene.add(sun, sun.target);
+  function aimSun(x, y, z) {
+    sun.position.set(x, y, z).normalize().multiplyScalar(120).add(sun.target.position);
+  }
+
+  // ---- Camera ------------------------------------------------------------------------
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableZoom = false;   // the wheel should scroll the page
+  controls.enablePan = false;
+  controls.enableDamping = !reduceMotion;
+  controls.minDistance = 14;
+  controls.maxDistance = 220;
+  controls.maxPolarAngle = Math.PI * 0.52;
+  canvas.style.touchAction = 'pan-y';  // vertical swipes still scroll the page
+
+  let queued = false;
+  function invalidate() {
+    if (!queued) { queued = true; requestAnimationFrame(frame); }
+  }
+  let move = null, shade = 0, shadeGoal = 0, last = 0;
+  function frame(now) {
+    queued = false;
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    let busy = false;
+    if (move) {
+      move.t = Math.min(1, move.t + dt / 1.1);
+      const k = move.t * move.t * (3 - 2 * move.t);
+      controls.target.lerpVectors(move.target0, move.target1, k);
+      // Swing around the house instead of cutting through it.
+      const s = move.s0, e1 = move.s1;
+      camera.position.setFromSphericalCoords(
+        s.radius + (e1.radius - s.radius) * k, s.phi + (e1.phi - s.phi) * k, s.theta + (e1.theta - s.theta) * k
+      ).add(controls.target);
+      if (move.t === 1) move = null; else busy = true;
+    }
+    if (shade !== shadeGoal) {
+      const step = reduceMotion ? 1 : dt / 1.2;
+      shade = shadeGoal > shade ? Math.min(shadeGoal, shade + step) : Math.max(shadeGoal, shade - step);
+      blinds.forEach((b) => { b.scale.y = Math.max(0.04, shade); });
+      busy = busy || shade !== shadeGoal;
+    }
+    controls.update();  // fires "change", which invalidates, while damping
+    renderer.render(scene, camera);
+    placeLabels();
+    if (busy) invalidate();
+  }
+  controls.addEventListener('change', invalidate);
+  controls.addEventListener('start', () => { move = null; });
+
+  function fit() { return Math.max(1, 1.25 / camera.aspect); }
+  function goTo(view, instant) {
+    const target1 = new THREE.Vector3(...view.at);
+    const offset = new THREE.Vector3(...view.from).sub(target1).multiplyScalar(fit());
+    const s1 = new THREE.Spherical().setFromVector3(offset);
+    const s0 = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+    const turn = s1.theta - s0.theta;
+    s1.theta = s0.theta + Math.atan2(Math.sin(turn), Math.cos(turn));
+    if (instant || reduceMotion) {
+      controls.target.copy(target1);
+      camera.position.copy(target1).add(offset);
+      move = null;
+    } else {
+      move = { t: 0, target0: controls.target.clone(), target1, s0, s1 };
+    }
+    invalidate();
+  }
+
+  // ---- Labels ---------------------------------------------------------------------------
+  let labels = [];
+  const labelLayer = stage.querySelector('.model-labels');
+  function placeLabels() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    const placed = [];
+    labels.forEach(({ el, at }) => {
+      const p = at.clone().project(camera);
+      el.hidden = p.z > 1;
+      const x = (p.x + 1) / 2 * w;
+      el.classList.toggle('flip', x + el.offsetWidth > w - 4);
+      const y = (1 - p.y) / 2 * h;
+      el.style.transform = `translate(${x}px, ${y}px)`;
+      placed.push({ el, x: el.classList.contains('flip') ? x - el.offsetWidth - 10 : x, y, w: el.offsetWidth + 10 });
+    });
+    // Nudge overlapping text down; the dots stay on their targets.
+    placed.sort((a, b) => a.y - b.y);
+    placed.forEach((a, i) => {
+      const above = placed.slice(0, i).filter((b) => a.x < b.x + b.w && b.x < a.x + a.w);
+      const y = Math.max(a.y, ...above.map((b) => b.textY + 27));
+      a.textY = y;
+      a.el.firstChild.style.top = `${y - a.y}px`;
+    });
+  }
+
+  // ---- Views ----------------------------------------------------------------------------
+  const sunControls = root.querySelector('.model-sun');
+  const shadeButton = root.querySelector('.model-shade');
+  let current = VIEWS[0];
+  let season = 'winter';
+
+  function setShades(down) {
+    shadeGoal = down ? 1 : 0;
+    shadeButton.textContent = down ? 'Raise the shades' : 'Lower the shades';
+    invalidate();
+  }
+  function setSeason(name) {
+    season = name;
+    sunControls.querySelectorAll('[data-season]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.season === name));
+    });
+    const a = SUNS[name].angle * Math.PI / 180;
+    aimSun(0, Math.sin(a), Math.cos(a));
+    setShades(SUNS[name].shades === 1);
+    sunControls.querySelector('p').textContent = SUNS[name].text;
+  }
+
+  const HIDDEN = ['framing', 'air', 'vent', 'capX', 'capY'];
+  function show(view, instant) {
+    current = view;
+    clipX.constant = view.section ? CUT_X : OFF;
+    clipY.constant = view.lift ? CUT_Y : OFF;
+    Object.keys(parts).forEach((name) => {
+      // three.js only hides on a strict false, so keep this a real boolean.
+      const visible = Boolean(!(view.hide || []).includes(name) &&
+        (!HIDDEN.includes(name) || (view.show || []).includes(name) ||
+          (name === 'capX' && view.section) || (name === 'capY' && view.lift)));
+      const like = name === 'peel' ? 'shell' : name;
+      const ghost = (view.ghost || []).includes(like);
+      parts[name].forEach((m) => {
+        m.visible = visible;
+        m.material = ghost ? ghostOf(m.userData.solid) : m.userData.solid;
+        m.castShadow = !ghost && m.userData.solid !== M.glass && !name.startsWith('cap');
+        m.receiveShadow = m.castShadow || name.startsWith('cap');
+      });
+    });
+    ambient.intensity = view.sun ? 1.5 : 2.1;
+    sun.intensity = view.sun ? 3.2 : 2.4;
+    if (view.sun) setSeason(season);
+    else {
+      // Light the side being looked at.
+      aimSun(view.id === 'walls' ? -0.5 : 0.6, 0.85, view.id === 'walls' ? -0.7 : 0.6);
+      setShades(false);
+    }
+    list.querySelectorAll('button[data-view]').forEach((b) => {
+      const on = b.dataset.view === view.id;
+      b.setAttribute('aria-expanded', String(on));
+      b.nextElementSibling.hidden = !on;
+    });
+    labelLayer.replaceChildren();
+    labels = (view.labels || []).map(([text, at]) => {
+      const el = document.createElement('span');
+      el.className = 'model-label';
+      const inner2 = document.createElement('span');
+      inner2.textContent = text;
+      el.append(inner2);
+      labelLayer.append(el);
+      return { el, at: new THREE.Vector3(...at) };
+    });
+    goTo(view, instant);
+  }
+
+  VIEWS.forEach((view) => {
+    const li = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.view = view.id;
+    button.textContent = view.name;
+    button.addEventListener('click', () => show(view));
+    const detail = document.createElement('div');
+    detail.className = 'model-detail';
+    const p = document.createElement('p');
+    p.textContent = view.text;
+    detail.append(p);
+    if (view.sun) { detail.append(sunControls); sunControls.hidden = false; }
+    li.append(button, detail);
+    list.append(li);
+  });
+  sunControls.querySelectorAll('[data-season]').forEach((b) => {
+    b.addEventListener('click', () => setSeason(b.dataset.season));
+  });
+  shadeButton.addEventListener('click', () => setShades(shadeGoal === 0));
+
+  function nudge(dTheta, dPhi, zoom) {
+    move = null;
+    const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+    s.theta += dTheta;
+    s.phi = Math.min(controls.maxPolarAngle, Math.max(0.1, s.phi + dPhi));
+    s.radius = Math.min(controls.maxDistance, Math.max(controls.minDistance, s.radius * zoom));
+    camera.position.setFromSpherical(s).add(controls.target);
+    invalidate();
+  }
+  root.querySelector('.model-in').addEventListener('click', () => nudge(0, 0, 0.8));
+  root.querySelector('.model-out').addEventListener('click', () => nudge(0, 0, 1.25));
+  canvas.addEventListener('keydown', (evt) => {
+    const step = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[evt.key];
+    if (step) { evt.preventDefault(); nudge(step[0], step[1], 1); }
+  });
+
+  // ---- Size --------------------------------------------------------------------------------
+  let sized = false;
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    const before = sized ? fit() : 1;
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    if (sized && !move && fit() !== before) nudge(0, 0, fit() / before);
+    sized = true;
+    invalidate();
+  }
+  resize();
+  new ResizeObserver(resize).observe(stage);
+  blinds.forEach((b) => { b.scale.y = 0.04; });
+  show(VIEWS[0], true);
+}

@@ -19,14 +19,14 @@
 
   // ---- Logical scene dimensions -------------------------------------------
   var W = 900;
-  var H = 460;
+  var H = 410;
 
   // Vertical reference lines (cross-section is viewed from the east).
   var FACADE_X = 360;      // outer face of the wall
   var SHADE_X = 388;       // plane the exterior shade hangs in
   var GLASS_X = 422;       // glazing plane
   var INNER_WALL_X = 430;  // room-side face of the wall
-  var ROOM_BACK_X = 884;   // back wall of the room
+  var ROOM_BACK_X = 900;   // back wall of the room
 
   // The window opening (reveal) in the facade.
   var WINDOW_HEAD = 130;   // top of the opening
@@ -50,25 +50,21 @@
 
   // ---- Palette (matches the site) -----------------------------------------
   var C = {
-    skyTop: '#3a7bd5',
-    skyBottom: '#b8d4f0',
-    ground: '#5b8c5a',
-    groundDark: '#4a7c59',
-    wall: '#214570',
-    wallLight: '#2d5688',
-    reveal: '#14293f',
-    glass: 'rgba(120, 170, 210, 0.35)',
-    room: '#dce2ea',        // cool, dim interior so warm sunlight stands out
-    roomShadow: '#c7cfda',
+    sky: '#c8dce8',
+    lawn: '#7b964c',
+    wall: '#28588a',
+    wallRib: '#1f4871',
+    roof: '#1b3c60',
+    reveal: '#16304c',
+    glass: '#a9c3d3',
+    room: '#e4e9ec',
+    floor: '#c57c38',
+    floorLit: '#f6c471',
+    beam: '#ffe0a0',
     sun: '#F9AC25',
-    sunCore: '#ffd070',
-    light: 'rgba(255, 190, 70, 0.5)',
-    lightCore: 'rgba(255, 226, 150, 0.72)',
-    slat: '#c9ccd1',
-    slatEdge: '#9aa0a8',
-    handle: '#8a9099',
-    text: '#465B77',
-    textLight: '#cfe0f2'
+    slat: '#4a5259',
+    rail: '#2b3036',
+    text: '#2b3036'
   };
 
   // ---- State ---------------------------------------------------------------
@@ -76,9 +72,14 @@
   var shadeProgress = 1.0;     // 0 = fully down, 1 = fully up
   var prevShadeProgress = 1.0; // used to detect drag direction
   var slatTilt = 1;            // 0 = vertical/closed, 1 = horizontal/open
+  var readout = null;          // text line under the canvas
+  var compact = false;         // small screens get fewer, larger labels
   var dragging = null;         // 'sun' | 'shade' | null
 
   // ---- Small helpers -------------------------------------------------------
+  function font(size, weight) {
+    return (weight || 500) + ' ' + size + 'px "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif';
+  }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
   function rad(d) { return d * Math.PI / 180; }
@@ -155,43 +156,28 @@
 
   // ---- Rendering -----------------------------------------------------------
   function drawSky(ctx) {
-    var g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    g.addColorStop(0, C.skyTop);
-    g.addColorStop(1, C.skyBottom);
-    ctx.fillStyle = g;
+    ctx.fillStyle = C.sky;
     ctx.fillRect(0, 0, W, GROUND_Y);
   }
 
   function drawGround(ctx) {
-    var g = ctx.createLinearGradient(0, GROUND_Y, 0, H);
-    g.addColorStop(0, C.ground);
-    g.addColorStop(1, C.groundDark);
-    ctx.fillStyle = g;
+    ctx.fillStyle = C.lawn;
     ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
   }
 
   function drawRoom(ctx) {
     ctx.fillStyle = C.room;
-    ctx.fillRect(INNER_WALL_X, CEIL_Y, ROOM_BACK_X - INNER_WALL_X, FLOOR_Y - CEIL_Y);
-    // Floor band for a little depth.
-    ctx.fillStyle = C.roomShadow;
-    ctx.fillRect(INNER_WALL_X, FLOOR_Y - 10, ROOM_BACK_X - INNER_WALL_X, 10);
-    // Back wall + ceiling outline.
-    ctx.strokeStyle = C.roomShadow;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(ROOM_BACK_X, CEIL_Y);
-    ctx.lineTo(ROOM_BACK_X, FLOOR_Y);
-    ctx.stroke();
+    ctx.fillRect(INNER_WALL_X, CEIL_Y, W - INNER_WALL_X, FLOOR_Y - CEIL_Y);
+    ctx.fillStyle = C.floor;
+    ctx.fillRect(INNER_WALL_X, FLOOR_Y, W - INNER_WALL_X, 8);
   }
 
   function drawInteriorBeams(ctx, runs) {
     ctx.save();
     // Clip to the room so beams never spill onto the wall.
     ctx.beginPath();
-    ctx.rect(INNER_WALL_X, CEIL_Y, ROOM_BACK_X - INNER_WALL_X, FLOOR_Y - CEIL_Y);
+    ctx.rect(INNER_WALL_X, CEIL_Y, ROOM_BACK_X - INNER_WALL_X, FLOOR_Y + 8 - CEIL_Y);
     ctx.clip();
-    ctx.globalCompositeOperation = 'lighter';
     for (var i = 0; i < runs.length; i++) {
       var a = runs[i][0], b = runs[i][1];
       var pa = rayLanding(a), pb = rayLanding(b);
@@ -205,53 +191,40 @@
       if (paOnWall) ctx.lineTo(ROOM_BACK_X, FLOOR_Y);
       ctx.lineTo(pa.x, pa.y);
       ctx.closePath();
-      var g = ctx.createLinearGradient(GLASS_X, a, pa.x, pa.y);
-      g.addColorStop(0, C.lightCore);
-      g.addColorStop(1, C.light);
-      ctx.fillStyle = g;
+      ctx.fillStyle = C.beam;
       ctx.fill();
       // Brighten the floor strip where the beam lands.
       if (pb.y >= FLOOR_Y - 0.5) {
         var xFloorRight = paOnWall ? ROOM_BACK_X : pa.x;
-        ctx.fillStyle = 'rgba(255, 210, 110, 0.4)';
-        ctx.fillRect(pb.x, FLOOR_Y - 8, xFloorRight - pb.x, 8);
+        ctx.fillStyle = C.floorLit;
+        ctx.fillRect(pb.x, FLOOR_Y, xFloorRight - pb.x, 8);
       }
     }
     ctx.restore();
   }
 
   function drawWall(ctx) {
+    // Roof edge, so the room reads as enclosed.
+    ctx.fillStyle = C.roof;
+    ctx.fillRect(FACADE_X - 8, CEIL_Y - 14, W - FACADE_X + 8, 14);
+
     // Reveal cavity (behind the shade) shown dark for depth.
     ctx.fillStyle = C.reveal;
     ctx.fillRect(FACADE_X, WINDOW_HEAD, INNER_WALL_X - FACADE_X, WINDOW_SILL - WINDOW_HEAD);
 
-    // Wall body above and below the opening.
-    var g = ctx.createLinearGradient(FACADE_X, 0, INNER_WALL_X, 0);
-    g.addColorStop(0, C.wallLight);
-    g.addColorStop(1, C.wall);
-    ctx.fillStyle = g;
-    ctx.fillRect(FACADE_X, CEIL_Y - 6, INNER_WALL_X - FACADE_X, WINDOW_HEAD - (CEIL_Y - 6));
-    ctx.fillRect(FACADE_X, WINDOW_SILL, INNER_WALL_X - FACADE_X, (FLOOR_Y) - WINDOW_SILL);
+    // Ribbed siding above and below the opening.
+    for (var x = FACADE_X; x < INNER_WALL_X; x += 10) {
+      ctx.fillStyle = C.wall;
+      ctx.fillRect(x, CEIL_Y, 7, WINDOW_HEAD - CEIL_Y);
+      ctx.fillRect(x, WINDOW_SILL, 7, FLOOR_Y - WINDOW_SILL);
+      ctx.fillStyle = C.wallRib;
+      ctx.fillRect(x + 7, CEIL_Y, 3, WINDOW_HEAD - CEIL_Y);
+      ctx.fillRect(x + 7, WINDOW_SILL, 3, FLOOR_Y - WINDOW_SILL);
+    }
 
-    // Setback dimension hint: a subtle line marking the 10" reveal depth.
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.moveTo(GLASS_X, WINDOW_HEAD);
-    ctx.lineTo(GLASS_X, WINDOW_SILL);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Glass pane.
+    // Glass pane, set back 10" from the facade.
     ctx.fillStyle = C.glass;
-    ctx.fillRect(GLASS_X - 2, WINDOW_HEAD, 4, WINDOW_SILL - WINDOW_HEAD);
-    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(GLASS_X, WINDOW_HEAD);
-    ctx.lineTo(GLASS_X, WINDOW_SILL);
-    ctx.stroke();
+    ctx.fillRect(GLASS_X - 3, WINDOW_HEAD, 6, WINDOW_SILL - WINDOW_HEAD);
   }
 
   function drawShade(ctx) {
@@ -259,7 +232,7 @@
     var tilt = (1 - slatTilt) * Math.PI / 2; // slatTilt=0 → PI/2 (vertical), 1 → 0 (horizontal)
 
     // Headbox at the top of the opening.
-    ctx.fillStyle = '#aeb4bb';
+    ctx.fillStyle = C.slat;
     roundRect(ctx, SHADE_X - 9, WINDOW_HEAD - 10, 18, 12, 3);
     ctx.fill();
 
@@ -268,80 +241,57 @@
       ctx.save();
       ctx.translate(SHADE_X, y);
       ctx.rotate(tilt);
-      var grad = ctx.createLinearGradient(-SLAT_DEPTH / 2, 0, SLAT_DEPTH / 2, 0);
-      grad.addColorStop(0, C.slatEdge);
-      grad.addColorStop(0.5, C.slat);
-      grad.addColorStop(1, C.slatEdge);
-      ctx.fillStyle = grad;
+      ctx.fillStyle = '#9aa5ad';
       roundRect(ctx, -SLAT_DEPTH / 2, -2, SLAT_DEPTH, 4, 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // Bottom rail + drag handle.
-    ctx.fillStyle = C.handle;
-    roundRect(ctx, SHADE_X - 11, hem - 3, 22, 8, 3);
+    // Bottom rail + drag handle. Yellow marks the things you can drag.
+    ctx.fillStyle = C.sun;
+    roundRect(ctx, SHADE_X - 17, hem - 6, 34, 14, 4);
     ctx.fill();
-    ctx.fillStyle = '#5f656d';
-    for (var dx = -4; dx <= 4; dx += 4) {
-      ctx.beginPath();
-      ctx.arc(SHADE_X + dx, hem + 1, 1.1, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.fillStyle = C.rail;
+    ctx.fillRect(SHADE_X - 7, hem - 1.5, 14, 1.5);
+    ctx.fillRect(SHADE_X - 7, hem + 2, 14, 1.5);
   }
 
   function drawSun(ctx) {
     var s = sunPos();
-    var glow = ctx.createRadialGradient(s.x, s.y, 4, s.x, s.y, 60);
-    glow.addColorStop(0, 'rgba(255, 214, 120, 0.9)');
-    glow.addColorStop(1, 'rgba(255, 214, 120, 0)');
-    ctx.fillStyle = glow;
+    ctx.fillStyle = 'rgba(249, 172, 37, 0.25)';
     ctx.beginPath();
-    ctx.arc(s.x, s.y, 60, 0, Math.PI * 2);
+    ctx.arc(s.x, s.y, 36, 0, Math.PI * 2);
     ctx.fill();
-
-    // Rays.
-    ctx.strokeStyle = C.sun;
-    ctx.lineWidth = 2;
-    for (var i = 0; i < 12; i++) {
-      var a = i * Math.PI / 6;
-      ctx.beginPath();
-      ctx.moveTo(s.x + Math.cos(a) * 24, s.y + Math.sin(a) * 24);
-      ctx.lineTo(s.x + Math.cos(a) * 32, s.y + Math.sin(a) * 32);
-      ctx.stroke();
-    }
-
     ctx.fillStyle = C.sun;
     ctx.beginPath();
-    ctx.arc(s.x, s.y, 18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = C.sunCore;
-    ctx.beginPath();
-    ctx.arc(s.x - 4, s.y - 4, 8, 0, Math.PI * 2);
+    ctx.arc(s.x, s.y, 24, 0, Math.PI * 2);
     ctx.fill();
   }
 
   function drawLabels(ctx) {
-    ctx.font = '14px Georgia, serif';
+    var size = compact ? 30 : 17;
     ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.text;
+    ctx.font = font(size);
 
-    // Season readout.
-    var season = arcT < 0.34 ? 'Winter sun' : (arcT > 0.66 ? 'Summer sun' : 'Spring / Fall sun');
-    ctx.fillStyle = C.textLight;
-    ctx.textAlign = 'left';
-    ctx.fillText(season + ' — ' + Math.round(sunElevation()) + '°', 16, 24);
-
-    // Arc endpoint hints.
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    // Arc endpoints. Each label hides while the sun is close to it.
     var lo = sunOnArc(0), hi = sunOnArc(1);
     ctx.textAlign = 'center';
-    ctx.fillText('Winter', lo.x, lo.y + 30);
-    ctx.fillText('Summer', hi.x - 4, hi.y - 28);
+    if (arcT > 0.3) ctx.fillText('Winter', lo.x, lo.y + 22);
+    ctx.textAlign = 'right';
+    if (arcT < 0.7) ctx.fillText('Summer', hi.x - 16, hi.y - 4);
+  }
 
-    // Drag hints.
-    ctx.fillStyle = C.text;
-    ctx.textAlign = 'center';
-    ctx.fillText('Drag the sun and the shade handle', W / 2, H - 16);
+  function updateReadout() {
+    var season = arcT < 0.34 ? 'Winter sun' : (arcT > 0.66 ? 'Summer sun' : 'Spring or fall sun');
+    var lit = 0;
+    litRuns().forEach(function (run) { lit += run[1] - run[0]; });
+    var share = lit / (WINDOW_SILL - WINDOW_HEAD);
+    var effect = share > 0.6 ? 'Direct sun fills the window and warms the room.'
+      : (share > 0.02 ? 'Some direct sun still gets through the window.'
+        : 'No direct sun reaches the room.');
+    var text = season + ', ' + Math.round(sunElevation()) + '° above the horizon. ' + effect;
+    if (readout.textContent !== text) readout.textContent = text;
   }
 
   function sunOnArc(t) {
@@ -350,7 +300,7 @@
   }
 
   function drawArcTrack(ctx) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.strokeStyle = 'rgba(43,48,54,0.55)';
     ctx.lineWidth = 1.5;
     ctx.setLineDash([2, 6]);
     ctx.beginPath();
@@ -384,6 +334,7 @@
     drawShade(ctx);
     drawSun(ctx);
     drawLabels(ctx);
+    updateReadout();
   }
 
   // ---- Interaction ---------------------------------------------------------
@@ -446,15 +397,20 @@
       'up or down. Notice how the low winter sun reaches deep into the room, while ' +
       'the high summer sun is easily blocked by the shade and the recessed window.';
 
+    readout = document.createElement('p');
+    readout.className = 'figure-readout';
+
     figure.appendChild(canvas);
+    figure.appendChild(readout);
     figure.appendChild(caption);
-    anchor.parentNode.insertBefore(figure, anchor.nextSibling);
+    anchor.parentNode.appendChild(figure);
 
     var ctx = canvas.getContext('2d');
 
     function resize() {
       var cssW = canvas.clientWidth || W;
       var dpr = window.devicePixelRatio || 1;
+      compact = cssW < 600;
       canvas.width = Math.round(cssW * dpr);
       canvas.height = Math.round(cssW * (H / W) * dpr);
       ctx.setTransform(dpr * (cssW / W), 0, 0, dpr * (cssW / W), 0, 0);
@@ -491,6 +447,10 @@
     window.addEventListener('resize', resize);
 
     resize();
+    // Canvas text does not repaint itself when the web font arrives.
+    if (document.fonts) {
+      document.fonts.load('600 16px "Familjen Grotesk"').then(function () { render(ctx); });
+    }
   }
 
   if (document.readyState === 'loading') {
