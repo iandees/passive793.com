@@ -203,6 +203,32 @@ const VIEWS = {
       ['Set deep in the wall', [26.5, 3.2, 21.6]]
     ]
   },
+  // The house that stood next door: cut open, whole, and beside the new one
+  old: {
+    from: [78, 19, 12], at: [29, 6.5, 42], alone: true, light: [0.8, 0.7, -0.6], show: ['old', 'oldAir', 'oldGround'],
+    labels: [
+      ['Warm air escapes at the top', [33.4, 22, 41]],
+      ['Thin insulation', [36.6, 12.6, 35.1]],
+      ['Thick studs', [35.7, 6.6, 35]],
+      ['Gaps around the windows', [25.7, 8.3, 34.7]],
+      ['Stacked stone foundation', [37.3, -2, 35.6]],
+      ['Oversized air conditioner', [19.3, 1.2, 31.2]]
+    ]
+  },
+  oldWhole: {
+    from: [98, 26, 2], at: [31, 7, 43], alone: true, light: [0.8, 0.7, -0.6], show: ['old', 'oldFront', 'oldGround'],
+    labels: [['Office, once a patio', [9, 9, 36]], ['Front door', [56, 5, 49.2]],
+      ['Crawl space', [47.5, 0, 34.6]], ['Basement', [30.5, 0, 34.6]], ['Crawl space', [6.5, 0, 34.6]]]
+  },
+  oldBoth: {
+    from: [125, 27, 30], at: [33, 6.5, 26], section: 'capX', light: [0.9, 0.7, 0.35], hide: ['peel', 'equipment', 'groundSouth'], show: ['framing', 'air', 'old', 'oldAir', 'oldGround'],
+    labels: [
+      ['Old house', [37.3, 22.5, 43.4]],
+      ['New house', [37.3, 18.9, 13]],
+      ['No air barrier', [37.3, 7, 51.7]],
+      ['Airtight layer', [37.4, 7, 20.95]]
+    ]
+  },
   glass: {
     from: [14.3, 5.4, 12.9], at: [17.5, 3.1, 4.5], close: true, light: [-0.3, 0.7, 0.9],
     hide: ['equipment', 'solar', 'canopy', 'ground', 'foundation', 'slab', 'floor', 'shell', 'peel', 'window'], show: ['slice'],
@@ -381,7 +407,7 @@ export function createHouseModel(root) {
   function box(x0, x1, y0, y1, z0, z1, material, part) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), material);
     m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    if (!['vent', 'shower', 'oldHouse'].includes(part)) {
+    if (!['vent', 'shower', 'oldHouse', 'old', 'oldFront', 'oldGround'].includes(part)) {
       Object.entries(SECTIONS).forEach(([cap, x]) => {
         if (x0 < x && x1 > x) capX(z0, z1, y0, y1, material, cap);
       });
@@ -655,7 +681,10 @@ export function createHouseModel(root) {
   const e = 0.05;
   [[G.y0, GRADE - 0.15, M.earth], [GRADE - 0.15, GRADE, M.lawn]].forEach(([y0, y1, m]) => {
     box(G.x0, G.x1, y0, y1, G.z0, e, m, 'ground');
-    box(G.x0, G.x1, y0, y1, D - e, G.z1, m, 'ground');
+    // Next to the old house, this side gives way to ground with a basement in it.
+    const caps = Object.keys(SECTIONS).map((cap) => (parts[cap] || []).length);
+    box(G.x0, G.x1, y0, y1, D - e, G.z1, m, 'groundSouth');
+    Object.keys(SECTIONS).forEach((cap, i) => parts[cap].slice(caps[i]).forEach((c) => { c.userData.south = true; }));
     box(G.x0, e, y0, y1, e, D - e, m, 'ground');
     box(L - e, G.x1, y0, y1, e, D - e, m, 'ground');
   });
@@ -959,6 +988,195 @@ export function createHouseModel(root) {
     core.heat.forEach(({ dot }, i) => { dot.scale.setScalar(i < Math.max(3, share * core.heat.length) ? 1 : 0.001); });
   }
 
+  // ---- The old house ---------------------------------------------------------------------
+  // Drawn from photos on its real footprint, already cut at the same place as the
+  // new house. The street end is a separate part so it can be lifted away.
+  const oldAir = [];
+  {
+    const CUT = SECTIONS.capX - 0.03, N = OLD.z0, SO = OLD.z1, MID = (N + SO) / 2;
+    const JOINT = 29, BACK = 17, FLOOR = 1, UPPER = 10;
+    const vinyl = canvasTexture(64, (g, s) => {
+      g.fillStyle = '#f3f4f2'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#c3c9cb'; g.fillRect(0, s - 9, s, 9);
+    }, 1, 1 / 0.5);
+    const stones = canvasTexture(256, (g, s) => {
+      g.fillStyle = '#4b463f'; g.fillRect(0, 0, s, s);
+      const tones = ['#a39a8b', '#8f877a', '#b5ac9b', '#7f796e', '#9c8f7c'];
+      for (let row = 0; row < 5; row++) {
+        for (let k = -1; k < 4; k++) {
+          const w = s / 4, h = s / 5, x = k * w + (row % 2 ? w / 2 : 0);
+          g.fillStyle = tones[(row * 3 + k * 2 + 7) % 5];
+          g.beginPath();
+          g.roundRect(x + 5, row * h + 5, w - 9 - (row + k + 5) % 3 * 4, h - 9, 13);
+          g.fill();
+        }
+      }
+    }, 1 / 4, 1 / 3.4);
+    const shingles = canvasTexture(64, (g, s) => {
+      g.fillStyle = '#565d62'; g.fillRect(0, 0, s, s);
+      g.fillStyle = '#41474b'; g.fillRect(0, 0, s, 6); g.fillRect(0, 0, 4, s);
+    }, 1, 1.4);
+    const siding = mat({ map: vinyl }), stone = mat({ map: stones }), roof = mat({ map: shingles });
+    const plank = mat({ color: '#b08d62' }), stud = mat({ color: '#a8743c' }), plaster = mat({ color: '#e9e2d2', side: THREE.DoubleSide });
+    const batt = mat({ color: '#e8b8b0' }), dark = mat({ color: '#2c3a46' }), bead = mat({ color: '#efd94c' }), boards = mat({ color: '#8b5f38' });
+
+    // Extrude a shape drawn in [x, y] along z, or one drawn in [z, y] along x.
+    const shapeOf = (points, holes = []) => {
+      const s = new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, b)));
+      holes.forEach(([a0, a1, b0, b1]) => s.holes.push(new THREE.Path([[a0, b0], [a1, b0], [a1, b1], [a0, b1]].map(([a, b]) => new THREE.Vector2(a, b)))));
+      return s;
+    };
+    const alongZ = (points, z0, z1, material, part, holes) => {
+      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shapeOf(points, holes), { depth: z1 - z0, bevelEnabled: false }), material);
+      m.position.z = z0;
+      return add(m, part);
+    };
+    const alongX = (points, x0, x1, material, part, holes = []) => {
+      const g = new THREE.ExtrudeGeometry(shapeOf(points.map(([z, y]) => [-z, y]), holes.map(([z0, z1, y0, y1]) => [-z1, -z0, y0, y1])), { depth: x1 - x0, bevelEnabled: false });
+      g.rotateY(Math.PI / 2);
+      const m = new THREE.Mesh(g, material);
+      m.position.x = x0;
+      return add(m, part);
+    };
+    const rect = (a0, a1, b0, b1) => [[a0, b0], [a1, b0], [a1, b1], [a0, b1]];
+
+    // Windows on the north side, facing the new house: [x0, x1, y0, y1]
+    const lower = [[24, 27.4, 4.4, 8.2], [39.6, 41.8, 3.8, 8.4]], upper = [[19.6, 22, 10.6, 13.2], [27.2, 28.8, 10.6, 13.2], [39, 41.4, 10.8, 14]];
+    const front = [[49.6, 51.8, 3.8, 8.4]];
+    const holes = [...lower, ...upper];
+    const within = (list, a, b) => list.filter(([x0, x1]) => x0 > a && x1 < b);
+    // Walls, from the outside in. Siding and planks stop short of the cut to show the studs.
+    const long = (a, b, top, d0, d1, material, part = 'old', north = true, south = true) => {
+      if (north) alongZ(rect(a, b, FLOOR - 0.5, top), N + d0, N + d1, material, part, within([...holes, ...front], a, b));
+      if (south) alongZ(rect(a, b, FLOOR - 0.5, top), SO - d1, SO - d0, material, part);
+    };
+    long(BACK, JOINT, 13.5, 0, 0.08, siding);
+    long(JOINT, 32.8, 14.5, 0, 0.08, siding, 'old', true, false);
+    long(JOINT, CUT, 14.5, 0, 0.08, siding, 'old', false, true);
+    long(32.8, CUT, 14.5, 0, 0.08, siding, 'oldFront', true, false);
+    long(CUT, OLD.x1, 14.5, 0, 0.08, siding, 'oldFront');
+    long(BACK, JOINT, 13.5, 0.08, 0.16, plank);
+    long(JOINT, 34.2, 14.5, 0.08, 0.16, plank, 'old', true, false);
+    long(JOINT, CUT, 14.5, 0.08, 0.16, plank, 'old', false, true);
+    long(BACK, JOINT, 13.5, 0.5, 0.58, plaster);
+    long(JOINT, CUT, 14.5, 0.5, 0.58, plaster);
+    for (let x = CUT - 0.1; x > 32.4; x -= 1.33) {
+      box(x - 0.1, x + 0.1, FLOOR - 0.5, 14.5, N + 0.16, N + 0.5, stud, 'old');
+      if (x - 1.23 > 32.4) box(x - 1.23, x - 0.1, FLOOR - 0.5, 14.5, N + 0.38, N + 0.5, batt, 'old');
+    }
+    box(CUT - 0.2, CUT, FLOOR - 0.5, 14.5, SO - 0.5, SO - 0.16, stud, 'old');
+
+    // Window units with a thin bead of foam as their only seal
+    [...lower, ...upper, ...front].forEach(([x0, x1, y0, y1]) => {
+      const part = x0 > CUT ? 'oldFront' : 'old', g = 0.09, f = 0.14;
+      box(x0, x1, y0, y1, N + 0.3, N + 0.33, dark, part);
+      [[x0 - 0.28, x1 + 0.28, y1, y1 + 0.28], [x0 - 0.28, x1 + 0.28, y0 - 0.28, y0], [x0 - 0.28, x0, y0, y1], [x1, x1 + 0.28, y0, y1]]
+        .forEach(([a, b, c, d]) => box(a, b, c, d, N - 0.07, N, M.white, part));
+      [[x0, x1, y1 - 0.04, y1], [x0, x0 + 0.04, y0, y1], [x1 - 0.04, x1, y0, y1]].forEach(([a, b, c, d]) => box(a, b, c, d, N + 0.12, N + 0.3, bead, part));
+      [[x0 + g, x1 - g, y1 - g - f, y1 - g], [x0 + g, x1 - g, y0, y0 + f], [x0 + g, x0 + g + f, y0, y1 - g], [x1 - g - f, x1 - g, y0, y1 - g], [x0 + g, x1 - g, (y0 + y1) / 2 - 0.06, (y0 + y1) / 2 + 0.06]]
+        .forEach(([a, b, c, d]) => box(a, b, c, d, N + 0.1, N + 0.32, M.white, part));
+    });
+
+    // Gable roofs: the street end was a little taller.
+    const slope = 9.5 / (MID - N);
+    const gable = (eave, drop, out) => {  // outline of the roof, lowered by drop, reaching out past the walls
+      const e = eave - slope * out - drop, ridge = eave + 9.5 - drop;
+      return [[N - out, e], [MID, ridge], [SO + out, e]];
+    };
+    const roofOver = (eave, x0, x1, part) => {
+      const layer = (d0, d1, out, material) => alongX([...gable(eave, d0, out), ...gable(eave, d1, out).reverse()], x0, x1, material, part);
+      layer(-0.55, -0.35, 1, roof);
+      layer(-0.35, -0.2, 1, M.white);
+      layer(-0.2, 0.35, 0, stud);
+      layer(0.35, 0.45, -0.5, plaster);
+    };
+    roofOver(13.5, BACK - 0.8, JOINT, 'old');
+    roofOver(14.5, JOINT - 0.4, CUT, 'old');
+    roofOver(14.5, CUT, OLD.x1 + 1, 'oldFront');
+    const end = (eave) => [[N, FLOOR - 0.5], [N, eave], [MID, eave + 9.5], [SO, eave], [SO, FLOOR - 0.5]];
+    alongX(end(13.5), BACK, BACK + 0.16, siding, 'old', [[38, 40.2, 12.6, 15.6]]);
+    box(BACK + 0.06, BACK + 0.1, 12.6, 15.6, 38, 40.2, dark, 'old');
+    // Street end: door on the left, big window on the right, a pair of windows upstairs
+    const street = [[47.6, 50.7, FLOOR, 8], [37.6, 42.8, 3.4, 8.4], [41, 45.8, 11.6, 16]];
+    alongX(end(14.5), OLD.x1 - 0.16, OLD.x1, siding, 'oldFront', street);
+    street.forEach(([z0, z1, y0, y1], i) => {
+      box(OLD.x1 - 0.12, OLD.x1 - 0.08, y0, y1, z0, z1, i ? dark : boards, 'oldFront');
+      [[z0 - 0.3, z1 + 0.3, y1, y1 + 0.3], [z0 - 0.3, z0, y0, y1], [z1, z1 + 0.3, y0, y1], ...(i ? [[z0 - 0.3, z1 + 0.3, y0 - 0.3, y0]] : []), ...(i === 2 ? [[43.2, 43.6, y0, y1]] : [])]
+        .forEach(([a, b, c, d]) => box(OLD.x1 - 0.1, OLD.x1 + 0.07, c, d, a, b, M.white, 'oldFront'));
+    });
+    box(OLD.x1, OLD.x1 + 4, GRADE, FLOOR - 0.2, 46.6, 51.6, M.concrete, 'oldFront');
+
+    // The patio that became an office
+    const lean = [[OLD.x0, GRADE], [BACK, GRADE], [BACK, 12], [OLD.x0, 8.2]], side = [9, 11, 3.6, 6.8], wide = [39, 45.4, 3.8, 6.8];
+    alongZ(lean, N, N + 0.16, siding, 'old', [side]);
+    alongZ(lean, SO - 0.16, SO, siding, 'old');
+    alongX(rect(N, SO, GRADE, 8.2), OLD.x0, OLD.x0 + 0.16, siding, 'old', [wide]);
+    box(side[0], side[1], side[2], side[3], N + 0.08, N + 0.12, dark, 'old');
+    box(OLD.x0 + 0.08, OLD.x0 + 0.12, wide[2], wide[3], wide[0], wide[1], dark, 'old');
+    alongZ([[OLD.x0 - 1, 7.95], [BACK, 12.1], [BACK, 12.45], [OLD.x0 - 1, 8.3]], N - 0.5, SO + 0.5, roof, 'old');
+
+    // Floors and ceiling
+    [[FLOOR - 0.9, FLOOR], [UPPER - 0.9, UPPER]].forEach(([y0, y1]) => {
+      box(BACK, CUT, y1 - 0.12, y1, N + 0.58, SO - 0.58, boards, 'old');
+      for (let x = CUT - 0.1; x > BACK; x -= 1.33) box(x - 0.09, x + 0.09, y0, y1 - 0.12, N + 0.3, SO - 0.3, stud, 'old');
+    });
+    box(BACK, CUT, 18, 18.12, N + 3.7, SO - 3.7, plaster, 'old');
+    box(BACK, CUT, 18.12, 18.45, N + 4, SO - 4, batt, 'old');
+
+    // Stacked stone foundation. Only the middle third had a basement, with dirt
+    // crawl spaces sealed off in front of and behind it.
+    const BOTTOM = -7, REAR = 22;
+    alongX(rect(N - 0.1, N + 1.5, BOTTOM, FLOOR - 0.5), REAR, CUT, stone, 'old');
+    alongX(rect(SO - 1.5, SO + 0.1, BOTTOM, FLOOR - 0.5), REAR, CUT, stone, 'old');
+    alongX(rect(N - 0.1, SO + 0.1, GRADE - 0.2, FLOOR - 0.5), BACK, REAR, stone, 'old');
+    alongX(rect(N + 1.5, SO - 1.5, BOTTOM, FLOOR - 0.5), REAR, REAR + 1.5, stone, 'old');
+    alongX(rect(N - 0.1, SO + 0.1, GRADE - 0.2, FLOOR - 0.5), CUT, OLD.x1 - 0.05, stone, 'oldFront');
+    box(REAR, CUT, BOTTOM - 0.3, BOTTOM, N, SO, M.concrete, 'old');
+    // Furnace, ducts, and the air conditioner beside the back corner
+    box(28, 30.4, BOTTOM, -2, 44, 46.2, M.metal, 'old');
+    box(28.6, 29.8, -2, -0.9, 44.5, 45.7, M.metal, 'old');
+    box(REAR + 1.5, CUT - 1.5, -1.5, -0.4, 44.3, 45.9, M.metal, 'old');
+    box(18, 20.8, GRADE, 2.4, 31, 33.8, M.metal, 'old');
+    for (let y = -0.1; y < 2.2; y += 0.3) box(17.95, 20.85, y, y + 0.1, 30.95, 33.85, dark, 'old');
+
+    // Ground, open where the basement is
+    [[G.y0, GRADE - 0.15, M.earth], [GRADE - 0.15, GRADE, M.lawn]].forEach(([y0, y1, m]) => {
+      box(G.x0, CUT, y0, y1, D - e, N - 0.1, m, 'oldGround');
+      box(G.x0, CUT, y0, y1, SO + 0.1, G.z1, m, 'oldGround');
+      box(G.x0, REAR, y0, Math.min(y1, GRADE - 0.15), N - 0.1, SO + 0.1, M.earth, 'oldGround');
+      if (m === M.lawn) box(G.x0, OLD.x0, y0, y1, N - 0.1, SO + 0.1, m, 'oldGround');
+      box(CUT, G.x1, y0, y1, D - e, G.z1, m, 'oldFront');
+    });
+    if (G.y0 < BOTTOM - 0.3) box(REAR, CUT, G.y0, BOTTOM - 0.3, N - 0.1, SO + 0.1, M.earth, 'oldGround');
+    alongX([[N + 0.58, FLOOR], [N + 0.58, 13.5], [MID, 22.5], [SO - 0.58, 13.5], [SO - 0.58, FLOOR]], BACK + 0.16, BACK + 0.22, plaster, 'old', [[38, 40.2, 12.6, 15.6]]);
+
+    // Drafts: cold air is drawn in low down and warm air leaks out at the top.
+    const cold = mat({ color: '#1f7fe0', emissive: '#0b3f86' }), warm = mat({ color: '#ff7a1a', emissive: '#a33c00' });
+    const draft = (points, material) => {
+      const route = new THREE.CatmullRomCurve3(points.map((q) => new THREE.Vector3(...q)));
+      const length = route.getLength(), count = Math.round(length / 2.6);
+      for (let i = 0; i < count; i++) {
+        oldAir.push({ arrow: add(new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.85, 14), material), 'oldAir'), route, length, offset: i / count });
+      }
+    };
+    const both = (points, material) => [points, points.map(([x, y, z]) => [x, y, 2 * MID - z])].forEach((q) => draft(q, material));
+    [36.4, 31, 25].forEach((x) => both([[x, 0.2, N - 4], [x, 0.1, N], [x, -0.8, N + 3], [x, -4, N + 5.5]], cold));
+    both([[36.4, 5, N - 4], [36.4, 5, N], [36.4, 4, N + 4], [36.4, 3.2, N + 6]], cold);
+    both([[36.4, 12.4, N - 4], [36.4, 12.4, N], [36.4, 12, N + 4], [36.4, 12.6, N + 6]], cold);
+    [24, 27.4, 25.7].forEach((x) => draft([[x, 7, N - 4], [x, 6.8, N], [x, 5, N + 4], [x, 4, N + 7]], cold));
+    [36, 30, 22].forEach((x) => both([[x, 14.5, MID - 0.8], [x, 18, MID - 1.5], [x, 21.5, MID - 3], [x, 26.5, MID - 5]], warm));
+  }
+  let drifted = 0;
+  function moveDrafts() {
+    oldAir.forEach(({ arrow, route, length, offset }) => {
+      const f = (offset + drifted * 1.8 / length) % 1;
+      route.getPointAt(f, arrow.position);
+      arrow.quaternion.setFromUnitVectors(UP, route.getTangentAt(f));
+      arrow.scale.setScalar(Math.max(0.01, Math.min(1, f * 6, (1 - f) * 6)));  // fade at the ends
+    });
+  }
+  moveDrafts();
+
   // ---- Inside the window ---------------------------------------------------------------
   const heatPictures = {};
   {
@@ -1149,6 +1367,14 @@ export function createHouseModel(root) {
       if (box.bottom > 0 && box.top < innerHeight) {
         blown += dt;
         moveAir();
+        busy = true;
+      }
+    }
+    if (current.startsWith('old') && current !== 'oldWhole' && !reduceMotion) {
+      const box = stage.getBoundingClientRect();
+      if (box.bottom > 0 && box.top < innerHeight) {
+        drifted += dt;
+        moveDrafts();
         busy = true;
       }
     }
@@ -1389,7 +1615,7 @@ export function createHouseModel(root) {
     days[name].write(dayAt(name, DAYS[name].start));
   });
 
-  const HIDDEN = ['framing', 'air', 'vent', 'oldHouse', 'core', 'covers', 'slice', 'sliceHeat', 'shower', 'flow', 'capX', 'capAir', 'capY'];
+  const HIDDEN = ['old', 'oldAir', 'oldFront', 'oldGround', 'framing', 'air', 'vent', 'oldHouse', 'core', 'covers', 'slice', 'sliceHeat', 'shower', 'flow', 'capX', 'capAir', 'capY'];
   const coverButton = root.querySelector('.model-covers');
   let current = null;
   function show(name, instant) {
@@ -1402,17 +1628,18 @@ export function createHouseModel(root) {
     controls.minDistance = view.close ? 4 : 14;
     clipX.constant = view.section ? SECTIONS[view.section] : OFF;
     clipY.constant = view.lift ? CUT_Y : OFF;
-    Object.keys(parts).forEach((part) => {
+    Object.keys(parts).forEach((name) => {
+      const part = name === 'groundSouth' && !(view.hide || []).includes(name) ? 'ground' : name;
       // three.js only hides on a strict false, so keep this a real boolean.
-      const visible = Boolean(!(view.hide || []).includes(part) &&
+      const visible = Boolean(!(view.alone && !HIDDEN.includes(part)) && !(view.hide || []).includes(part) &&
         (!HIDDEN.includes(part) || (view.show || []).includes(part) ||
           part === view.section || (part === 'capY' && view.lift)));
       const ghost = (view.ghost || []).includes(part === 'peel' ? 'shell' : part);
       const cap = part.startsWith('cap');
-      parts[part].forEach((m) => {
-        m.visible = visible;
+      parts[name].forEach((m) => {
+        m.visible = visible && !(m.userData.south && (view.hide || []).includes('groundSouth'));
         m.material = ghost ? ghostOf(m.userData.solid) : m.userData.solid;
-        m.castShadow = !ghost && m.userData.solid !== M.glass && !cap;
+        m.castShadow = !ghost && m.userData.solid !== M.glass && !cap && part !== 'oldAir';
         // The half that is sliced away still casts a shadow. Keep it off the cut face.
         m.receiveShadow = (m.castShadow && part !== 'core') || part === 'capY';
       });
@@ -1431,7 +1658,10 @@ export function createHouseModel(root) {
     if (name === 'core') setCovers(false);
     if (name === 'glass') setSlice('materials');
     makeLabels();
-    if (name === 'air') resetTrace();
+    if (name === 'air' || name === 'oldBoth') resetTrace();
+    if (name.startsWith('old')) setOldView(name);
+    // The side-by-side slice is farther back than the one the line was drawn for.
+    airGroup.position.x = name === 'oldBoth' ? SECTIONS.capX - SECTIONS.capAir : 0;
     writeLabels();
     showFlow();
     goTo(view, instant);
@@ -1463,12 +1693,30 @@ export function createHouseModel(root) {
     invalidate();
   }));
 
+  const oldButtons = root.querySelectorAll('[data-old]');
+  const OLD_TEXT = {
+    old: 'Blue arrows are cold air and orange arrows are warm air. In winter, warm air rises and escapes at the top of the house, which pulls cold air in through every gap below.',
+    oldWhole: 'The house was long and narrow, with one end facing the street. The office at the back started out as a patio. Only the middle third had a basement. The crawl spaces on either side were bare dirt.',
+    oldBoth: 'Both houses are cut at the same spot and drawn at the same scale. The new walls are more than twice as thick, and the red line shows the airtight layer the old house never had.'
+  };
+  let oldView = 'old';
+  function setOldView(name) {
+    oldView = name;
+    oldButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.old === name)));
+    root.querySelector('.old-readout').textContent = OLD_TEXT[name];
+  }
+  oldButtons.forEach((b) => b.addEventListener('click', () => show(b.dataset.old)));
+
   let covered = false;
   function setCovers(on) {
     covered = on;
     parts.covers.forEach((m) => { m.visible = on; });
     coverButton.textContent = on ? 'Take the covers off' : 'Put the covers on';
   }
+
+  const airGroup = new THREE.Group();
+  scene.add(airGroup);
+  parts.air.forEach((m) => airGroup.add(m));
 
   function showFlow() {
     const on = showering && current === 'shower';
@@ -1553,7 +1801,10 @@ export function createHouseModel(root) {
     clearTimeout(settle);
     // Wait for a brief pause so a fast scroll does not swing through every view.
     invalidate();  // resume the shower if the model is back on screen
-    settle = setTimeout(() => show(readingStep().dataset.view), 90);
+    settle = setTimeout(() => {
+      const { view } = readingStep().dataset;
+      show(view === 'old' ? oldView : view);
+    }, 90);
   }, { passive: true });
 
   function nudge(dTheta, dPhi, zoom) {
